@@ -2,12 +2,8 @@
 -- PostgreSQL database dump
 --
 
-\restrict N5IrLjGvEBbdvfZIXApmg7QM0VQCCalbE7xAPmOcV4iaBCYEl6GjlqEqQULHctX
-
--- Dumped from database version 16.15
--- Dumped by pg_dump version 16.15
-
--- Started on 2026-12-26 15:18:33
+-- Dumped from database version 16.16 (Ubuntu 16.16-0ubuntu0.24.04.1)
+-- Dumped by pg_dump version 16.16 (Ubuntu 16.16-0ubuntu0.24.04.1)
 
 SET statement_timeout = 0;
 SET lock_timeout = 0;
@@ -21,7 +17,6 @@ SET client_min_messages = warning;
 SET row_security = off;
 
 --
--- TOC entry 248 (class 1255 OID 65542)
 -- Name: fn_abonelik_dagilim_raporu(); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
@@ -43,11 +38,9 @@ BEGIN
 END;
 $$;
 
-
 ALTER FUNCTION public.fn_abonelik_dagilim_raporu() OWNER TO postgres;
 
 --
--- TOC entry 233 (class 1255 OID 65536)
 -- Name: fn_arac_giris_cikis_yonet(); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
@@ -56,14 +49,28 @@ CREATE FUNCTION public.fn_arac_giris_cikis_yonet() RETURNS trigger
     AS $$
 DECLARE
     mevcut_durum VARCHAR(20);
-    abone_mi INT;
+    abonelik_bitis DATE;
+    ucret_baslangici TIMESTAMP;
     kalis_saat NUMERIC;
 BEGIN
     IF TG_OP = 'INSERT' THEN
         SELECT durum INTO mevcut_durum FROM ParkYeri WHERE park_yeri_id = NEW.park_yeri_id;
-        
+
         IF mevcut_durum IN ('Dolu', 'Bakimda') THEN
             RAISE EXCEPTION 'Seçilen park yeri şu an uygun değil (Durum: %)!', mevcut_durum;
+        END IF;
+
+        -- Rezerve yere yalnızca o yerin geçerli abonesi olan araç girebilir.
+        IF mevcut_durum = 'Rezerve' AND NOT EXISTS (
+            SELECT 1
+            FROM Abonelik a
+            JOIN AbonelikBasvurusu ab ON a.basvuru_id = ab.basvuru_id
+            WHERE a.park_yeri_id = NEW.park_yeri_id
+              AND ab.arac_id = NEW.arac_id
+              AND a.durum = 'Aktif'
+              AND a.bitis_tarihi >= COALESCE(NEW.giris_zamani, CURRENT_TIMESTAMP)::DATE
+        ) THEN
+            RAISE EXCEPTION 'Bu park yeri rezerve! Yalnızca aboneliği devam eden araç giriş yapabilir.';
         END IF;
 
         UPDATE ParkYeri SET durum = 'Dolu' WHERE park_yeri_id = NEW.park_yeri_id;
@@ -71,19 +78,30 @@ BEGIN
     END IF;
 
     IF TG_OP = 'UPDATE' AND OLD.cikis_zamani IS NULL AND NEW.cikis_zamani IS NOT NULL THEN
-        SELECT COUNT(*) INTO abone_mi
+        -- Aboneliğin geçerliliği durum alanına değil tarihe göre belirlenir;
+        -- böylece bakım prosedürü çalışmamış olsa da sonuç doğru olur.
+        SELECT MAX(a.bitis_tarihi) INTO abonelik_bitis
         FROM Abonelik a
         JOIN AbonelikBasvurusu ab ON a.basvuru_id = ab.basvuru_id
-        WHERE ab.arac_id = NEW.arac_id AND a.durum = 'Aktif';
+        WHERE ab.arac_id = NEW.arac_id
+          AND a.durum <> 'Iptal'
+          AND a.baslangic_tarihi <= NEW.cikis_zamani::DATE;
 
-        IF abone_mi > 0 THEN
+        IF abonelik_bitis >= NEW.cikis_zamani::DATE THEN
             NEW.ucret := 0;
         ELSE
-            kalis_saat := GREATEST(1, CEIL(EXTRACT(EPOCH FROM (NEW.cikis_zamani - NEW.giris_zamani)) / 3600.0));
+            -- Araç içerideyken abonelik bittiyse yalnızca bitişten sonraki süre ücretlenir.
+            ucret_baslangici := GREATEST(NEW.giris_zamani, (abonelik_bitis + 1)::TIMESTAMP);
+            kalis_saat := GREATEST(1, CEIL(EXTRACT(EPOCH FROM (NEW.cikis_zamani - ucret_baslangici)) / 3600.0));
             NEW.ucret := kalis_saat * 50.00;
         END IF;
 
-        IF EXISTS (SELECT 1 FROM Abonelik WHERE park_yeri_id = NEW.park_yeri_id AND durum = 'Aktif') THEN
+        IF EXISTS (
+            SELECT 1 FROM Abonelik
+            WHERE park_yeri_id = NEW.park_yeri_id
+              AND durum = 'Aktif'
+              AND bitis_tarihi >= NEW.cikis_zamani::DATE
+        ) THEN
             UPDATE ParkYeri SET durum = 'Rezerve' WHERE park_yeri_id = NEW.park_yeri_id;
         ELSE
             UPDATE ParkYeri SET durum = 'Bos' WHERE park_yeri_id = NEW.park_yeri_id;
@@ -96,11 +114,9 @@ BEGIN
 END;
 $$;
 
-
 ALTER FUNCTION public.fn_arac_giris_cikis_yonet() OWNER TO postgres;
 
 --
--- TOC entry 245 (class 1255 OID 65538)
 -- Name: fn_basvuru_onay_islem(); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
@@ -116,12 +132,13 @@ BEGIN
         SELECT park_yeri_id INTO secilen_park_yeri_id
         FROM ParkYeri
         WHERE durum = 'Bos'
+          AND yer_tipi = 'Standart'
           AND (NEW.tercih_blok_id IS NULL OR blok_id = NEW.tercih_blok_id)
         ORDER BY park_yeri_id ASC
         LIMIT 1;
 
         IF secilen_park_yeri_id IS NULL THEN
-            RAISE EXCEPTION 'Seçilen blokta abonelik atanabilecek boş park yeri bulunmamaktadır!';
+            RAISE EXCEPTION 'Abonelik için atanabilecek boş standart park yeri bulunmamaktadır!';
         END IF;
 
         SELECT sure_ay, ucret INTO paket_sure_ay, paket_ucret
@@ -149,11 +166,9 @@ BEGIN
 END;
 $$;
 
-
 ALTER FUNCTION public.fn_basvuru_onay_islem() OWNER TO postgres;
 
 --
--- TOC entry 247 (class 1255 OID 65541)
 -- Name: fn_blok_doluluk_raporu(); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
@@ -183,11 +198,42 @@ BEGIN
 END;
 $$;
 
-
 ALTER FUNCTION public.fn_blok_doluluk_raporu() OWNER TO postgres;
 
 --
--- TOC entry 246 (class 1255 OID 65540)
+-- Name: fn_blok_kapasite_kontrol(); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.fn_blok_kapasite_kontrol() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+DECLARE
+    blok_kapasitesi INT;
+    yer_sayisi INT;
+BEGIN
+    IF TG_TABLE_NAME = 'blok' THEN
+        SELECT COUNT(*) INTO yer_sayisi FROM ParkYeri WHERE blok_id = NEW.blok_id;
+        IF NEW.kapasite < yer_sayisi THEN
+            RAISE EXCEPTION 'Kapasite, blokta tanımlı park yeri sayısından (%) küçük olamaz!', yer_sayisi;
+        END IF;
+        RETURN NEW;
+    END IF;
+
+    -- Blok satırı kilitlenir; eşzamanlı eklemeler kapasiteyi aşamaz.
+    SELECT kapasite INTO blok_kapasitesi FROM Blok WHERE blok_id = NEW.blok_id FOR UPDATE;
+    SELECT COUNT(*) INTO yer_sayisi FROM ParkYeri
+    WHERE blok_id = NEW.blok_id AND park_yeri_id <> NEW.park_yeri_id;
+
+    IF yer_sayisi >= blok_kapasitesi THEN
+        RAISE EXCEPTION 'Blok kapasitesi dolu (%)! Yeni park yeri eklenemez.', blok_kapasitesi;
+    END IF;
+    RETURN NEW;
+END;
+$$;
+
+ALTER FUNCTION public.fn_blok_kapasite_kontrol() OWNER TO postgres;
+
+--
 -- Name: sp_suresi_dolan_abonelikleri_guncelle(); Type: PROCEDURE; Schema: public; Owner: postgres
 --
 
@@ -208,7 +254,6 @@ BEGIN
 END;
 $$;
 
-
 ALTER PROCEDURE public.sp_suresi_dolan_abonelikleri_guncelle() OWNER TO postgres;
 
 SET default_tablespace = '';
@@ -216,7 +261,6 @@ SET default_tablespace = '';
 SET default_table_access_method = heap;
 
 --
--- TOC entry 230 (class 1259 OID 49272)
 -- Name: abonelik; Type: TABLE; Schema: public; Owner: postgres
 --
 
@@ -228,15 +272,13 @@ CREATE TABLE public.abonelik (
     bitis_tarihi date NOT NULL,
     odenen_tutar numeric(10,2) NOT NULL,
     durum character varying(20) DEFAULT 'Aktif'::character varying,
-    CONSTRAINT abonelik_durum_check CHECK (((durum)::text = ANY ((ARRAY['Aktif'::character varying, 'Suresi Doldu'::character varying, 'Iptal'::character varying])::text[]))),
+    CONSTRAINT abonelik_durum_check CHECK (((durum)::text = ANY (ARRAY[('Aktif'::character varying)::text, ('Suresi Doldu'::character varying)::text, ('Iptal'::character varying)::text]))),
     CONSTRAINT abonelik_odenen_tutar_check CHECK ((odenen_tutar >= (0)::numeric))
 );
-
 
 ALTER TABLE public.abonelik OWNER TO postgres;
 
 --
--- TOC entry 229 (class 1259 OID 49271)
 -- Name: abonelik_abonelik_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
 --
 
@@ -248,20 +290,15 @@ CREATE SEQUENCE public.abonelik_abonelik_id_seq
     NO MAXVALUE
     CACHE 1;
 
-
 ALTER SEQUENCE public.abonelik_abonelik_id_seq OWNER TO postgres;
 
 --
--- TOC entry 5022 (class 0 OID 0)
--- Dependencies: 229
 -- Name: abonelik_abonelik_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
 --
 
 ALTER SEQUENCE public.abonelik_abonelik_id_seq OWNED BY public.abonelik.abonelik_id;
 
-
 --
--- TOC entry 228 (class 1259 OID 49235)
 -- Name: abonelikbasvurusu; Type: TABLE; Schema: public; Owner: postgres
 --
 
@@ -276,14 +313,12 @@ CREATE TABLE public.abonelikbasvurusu (
     durum character varying(20) DEFAULT 'Beklemede'::character varying,
     degerlendirme_tarihi timestamp without time zone,
     red_nedeni text,
-    CONSTRAINT abonelikbasvurusu_durum_check CHECK (((durum)::text = ANY ((ARRAY['Beklemede'::character varying, 'Onaylandi'::character varying, 'Reddedildi'::character varying])::text[])))
+    CONSTRAINT abonelikbasvurusu_durum_check CHECK (((durum)::text = ANY (ARRAY[('Beklemede'::character varying)::text, ('Onaylandi'::character varying)::text, ('Reddedildi'::character varying)::text])))
 );
-
 
 ALTER TABLE public.abonelikbasvurusu OWNER TO postgres;
 
 --
--- TOC entry 227 (class 1259 OID 49234)
 -- Name: abonelikbasvurusu_basvuru_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
 --
 
@@ -295,20 +330,15 @@ CREATE SEQUENCE public.abonelikbasvurusu_basvuru_id_seq
     NO MAXVALUE
     CACHE 1;
 
-
 ALTER SEQUENCE public.abonelikbasvurusu_basvuru_id_seq OWNER TO postgres;
 
 --
--- TOC entry 5023 (class 0 OID 0)
--- Dependencies: 227
 -- Name: abonelikbasvurusu_basvuru_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
 --
 
 ALTER SEQUENCE public.abonelikbasvurusu_basvuru_id_seq OWNED BY public.abonelikbasvurusu.basvuru_id;
 
-
 --
--- TOC entry 226 (class 1259 OID 49222)
 -- Name: abonelikpaketi; Type: TABLE; Schema: public; Owner: postgres
 --
 
@@ -321,15 +351,13 @@ CREATE TABLE public.abonelikpaketi (
     aciklama text,
     aktif_mi boolean DEFAULT true,
     CONSTRAINT abonelikpaketi_sure_ay_check CHECK ((sure_ay > 0)),
-    CONSTRAINT abonelikpaketi_sure_tipi_check CHECK (((sure_tipi)::text = ANY ((ARRAY['Aylik'::character varying, 'Yillik'::character varying])::text[]))),
+    CONSTRAINT abonelikpaketi_sure_tipi_check CHECK (((sure_tipi)::text = ANY (ARRAY[('Aylik'::character varying)::text, ('Yillik'::character varying)::text]))),
     CONSTRAINT abonelikpaketi_ucret_check CHECK ((ucret >= (0)::numeric))
 );
-
 
 ALTER TABLE public.abonelikpaketi OWNER TO postgres;
 
 --
--- TOC entry 225 (class 1259 OID 49221)
 -- Name: abonelikpaketi_paket_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
 --
 
@@ -341,20 +369,15 @@ CREATE SEQUENCE public.abonelikpaketi_paket_id_seq
     NO MAXVALUE
     CACHE 1;
 
-
 ALTER SEQUENCE public.abonelikpaketi_paket_id_seq OWNER TO postgres;
 
 --
--- TOC entry 5024 (class 0 OID 0)
--- Dependencies: 225
 -- Name: abonelikpaketi_paket_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
 --
 
 ALTER SEQUENCE public.abonelikpaketi_paket_id_seq OWNED BY public.abonelikpaketi.paket_id;
 
-
 --
--- TOC entry 224 (class 1259 OID 49206)
 -- Name: arac; Type: TABLE; Schema: public; Owner: postgres
 --
 
@@ -369,11 +392,9 @@ CREATE TABLE public.arac (
     kayit_tarihi timestamp without time zone DEFAULT CURRENT_TIMESTAMP
 );
 
-
 ALTER TABLE public.arac OWNER TO postgres;
 
 --
--- TOC entry 223 (class 1259 OID 49205)
 -- Name: arac_arac_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
 --
 
@@ -385,20 +406,15 @@ CREATE SEQUENCE public.arac_arac_id_seq
     NO MAXVALUE
     CACHE 1;
 
-
 ALTER SEQUENCE public.arac_arac_id_seq OWNER TO postgres;
 
 --
--- TOC entry 5025 (class 0 OID 0)
--- Dependencies: 223
 -- Name: arac_arac_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
 --
 
 ALTER SEQUENCE public.arac_arac_id_seq OWNED BY public.arac.arac_id;
 
-
 --
--- TOC entry 220 (class 1259 OID 49173)
 -- Name: blok; Type: TABLE; Schema: public; Owner: postgres
 --
 
@@ -411,11 +427,9 @@ CREATE TABLE public.blok (
     CONSTRAINT blok_kapasite_check CHECK ((kapasite > 0))
 );
 
-
 ALTER TABLE public.blok OWNER TO postgres;
 
 --
--- TOC entry 219 (class 1259 OID 49172)
 -- Name: blok_blok_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
 --
 
@@ -427,20 +441,15 @@ CREATE SEQUENCE public.blok_blok_id_seq
     NO MAXVALUE
     CACHE 1;
 
-
 ALTER SEQUENCE public.blok_blok_id_seq OWNER TO postgres;
 
 --
--- TOC entry 5026 (class 0 OID 0)
--- Dependencies: 219
 -- Name: blok_blok_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
 --
 
 ALTER SEQUENCE public.blok_blok_id_seq OWNED BY public.blok.blok_id;
 
-
 --
--- TOC entry 232 (class 1259 OID 49294)
 -- Name: giriscikiskaydi; Type: TABLE; Schema: public; Owner: postgres
 --
 
@@ -457,11 +466,9 @@ CREATE TABLE public.giriscikiskaydi (
     CONSTRAINT giriscikiskaydi_ucret_check CHECK ((ucret >= (0)::numeric))
 );
 
-
 ALTER TABLE public.giriscikiskaydi OWNER TO postgres;
 
 --
--- TOC entry 231 (class 1259 OID 49293)
 -- Name: giriscikiskaydi_hareket_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
 --
 
@@ -473,20 +480,15 @@ CREATE SEQUENCE public.giriscikiskaydi_hareket_id_seq
     NO MAXVALUE
     CACHE 1;
 
-
 ALTER SEQUENCE public.giriscikiskaydi_hareket_id_seq OWNER TO postgres;
 
 --
--- TOC entry 5027 (class 0 OID 0)
--- Dependencies: 231
 -- Name: giriscikiskaydi_hareket_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
 --
 
 ALTER SEQUENCE public.giriscikiskaydi_hareket_id_seq OWNED BY public.giriscikiskaydi.hareket_id;
 
-
 --
--- TOC entry 216 (class 1259 OID 49154)
 -- Name: musteri; Type: TABLE; Schema: public; Owner: postgres
 --
 
@@ -500,11 +502,9 @@ CREATE TABLE public.musteri (
     kayit_tarihi timestamp without time zone DEFAULT CURRENT_TIMESTAMP
 );
 
-
 ALTER TABLE public.musteri OWNER TO postgres;
 
 --
--- TOC entry 215 (class 1259 OID 49153)
 -- Name: musteri_musteri_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
 --
 
@@ -516,20 +516,15 @@ CREATE SEQUENCE public.musteri_musteri_id_seq
     NO MAXVALUE
     CACHE 1;
 
-
 ALTER SEQUENCE public.musteri_musteri_id_seq OWNER TO postgres;
 
 --
--- TOC entry 5028 (class 0 OID 0)
--- Dependencies: 215
 -- Name: musteri_musteri_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
 --
 
 ALTER SEQUENCE public.musteri_musteri_id_seq OWNED BY public.musteri.musteri_id;
 
-
 --
--- TOC entry 218 (class 1259 OID 49164)
 -- Name: otoparkyoneticisi; Type: TABLE; Schema: public; Owner: postgres
 --
 
@@ -542,11 +537,9 @@ CREATE TABLE public.otoparkyoneticisi (
     sifre_hash character varying(255) NOT NULL
 );
 
-
 ALTER TABLE public.otoparkyoneticisi OWNER TO postgres;
 
 --
--- TOC entry 217 (class 1259 OID 49163)
 -- Name: otoparkyoneticisi_yonetici_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
 --
 
@@ -558,20 +551,15 @@ CREATE SEQUENCE public.otoparkyoneticisi_yonetici_id_seq
     NO MAXVALUE
     CACHE 1;
 
-
 ALTER SEQUENCE public.otoparkyoneticisi_yonetici_id_seq OWNER TO postgres;
 
 --
--- TOC entry 5029 (class 0 OID 0)
--- Dependencies: 217
 -- Name: otoparkyoneticisi_yonetici_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
 --
 
 ALTER SEQUENCE public.otoparkyoneticisi_yonetici_id_seq OWNED BY public.otoparkyoneticisi.yonetici_id;
 
-
 --
--- TOC entry 222 (class 1259 OID 49188)
 -- Name: parkyeri; Type: TABLE; Schema: public; Owner: postgres
 --
 
@@ -582,15 +570,13 @@ CREATE TABLE public.parkyeri (
     kat_no integer NOT NULL,
     yer_tipi character varying(20) DEFAULT 'Standart'::character varying,
     durum character varying(20) DEFAULT 'Bos'::character varying,
-    CONSTRAINT parkyeri_durum_check CHECK (((durum)::text = ANY ((ARRAY['Bos'::character varying, 'Dolu'::character varying, 'Rezerve'::character varying, 'Bakimda'::character varying])::text[]))),
-    CONSTRAINT parkyeri_yer_tipi_check CHECK (((yer_tipi)::text = ANY ((ARRAY['Standart'::character varying, 'Engelli'::character varying, 'Elektrikli'::character varying])::text[])))
+    CONSTRAINT parkyeri_durum_check CHECK (((durum)::text = ANY (ARRAY[('Bos'::character varying)::text, ('Dolu'::character varying)::text, ('Rezerve'::character varying)::text, ('Bakimda'::character varying)::text]))),
+    CONSTRAINT parkyeri_yer_tipi_check CHECK (((yer_tipi)::text = ANY (ARRAY[('Standart'::character varying)::text, ('Engelli'::character varying)::text, ('Elektrikli'::character varying)::text])))
 );
-
 
 ALTER TABLE public.parkyeri OWNER TO postgres;
 
 --
--- TOC entry 221 (class 1259 OID 49187)
 -- Name: parkyeri_park_yeri_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
 --
 
@@ -602,93 +588,69 @@ CREATE SEQUENCE public.parkyeri_park_yeri_id_seq
     NO MAXVALUE
     CACHE 1;
 
-
 ALTER SEQUENCE public.parkyeri_park_yeri_id_seq OWNER TO postgres;
 
 --
--- TOC entry 5030 (class 0 OID 0)
--- Dependencies: 221
 -- Name: parkyeri_park_yeri_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
 --
 
 ALTER SEQUENCE public.parkyeri_park_yeri_id_seq OWNED BY public.parkyeri.park_yeri_id;
 
-
 --
--- TOC entry 4795 (class 2604 OID 49275)
 -- Name: abonelik abonelik_id; Type: DEFAULT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.abonelik ALTER COLUMN abonelik_id SET DEFAULT nextval('public.abonelik_abonelik_id_seq'::regclass);
 
-
 --
--- TOC entry 4792 (class 2604 OID 49238)
 -- Name: abonelikbasvurusu basvuru_id; Type: DEFAULT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.abonelikbasvurusu ALTER COLUMN basvuru_id SET DEFAULT nextval('public.abonelikbasvurusu_basvuru_id_seq'::regclass);
 
-
 --
--- TOC entry 4790 (class 2604 OID 49225)
 -- Name: abonelikpaketi paket_id; Type: DEFAULT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.abonelikpaketi ALTER COLUMN paket_id SET DEFAULT nextval('public.abonelikpaketi_paket_id_seq'::regclass);
 
-
 --
--- TOC entry 4787 (class 2604 OID 49209)
 -- Name: arac arac_id; Type: DEFAULT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.arac ALTER COLUMN arac_id SET DEFAULT nextval('public.arac_arac_id_seq'::regclass);
 
-
 --
--- TOC entry 4783 (class 2604 OID 49176)
 -- Name: blok blok_id; Type: DEFAULT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.blok ALTER COLUMN blok_id SET DEFAULT nextval('public.blok_blok_id_seq'::regclass);
 
-
 --
--- TOC entry 4797 (class 2604 OID 49297)
 -- Name: giriscikiskaydi hareket_id; Type: DEFAULT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.giriscikiskaydi ALTER COLUMN hareket_id SET DEFAULT nextval('public.giriscikiskaydi_hareket_id_seq'::regclass);
 
-
 --
--- TOC entry 4780 (class 2604 OID 49157)
 -- Name: musteri musteri_id; Type: DEFAULT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.musteri ALTER COLUMN musteri_id SET DEFAULT nextval('public.musteri_musteri_id_seq'::regclass);
 
-
 --
--- TOC entry 4782 (class 2604 OID 49167)
 -- Name: otoparkyoneticisi yonetici_id; Type: DEFAULT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.otoparkyoneticisi ALTER COLUMN yonetici_id SET DEFAULT nextval('public.otoparkyoneticisi_yonetici_id_seq'::regclass);
 
-
 --
--- TOC entry 4784 (class 2604 OID 49191)
 -- Name: parkyeri park_yeri_id; Type: DEFAULT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.parkyeri ALTER COLUMN park_yeri_id SET DEFAULT nextval('public.parkyeri_park_yeri_id_seq'::regclass);
 
-
 --
--- TOC entry 5014 (class 0 OID 49272)
--- Dependencies: 230
 -- Data for Name: abonelik; Type: TABLE DATA; Schema: public; Owner: postgres
 --
 
@@ -696,10 +658,7 @@ INSERT INTO public.abonelik VALUES (1, 1, 1, '2026-12-11', '2027-01-11', 1500.00
 INSERT INTO public.abonelik VALUES (2, 2, 4, '2026-12-11', '2027-12-11', 14000.00, 'Aktif');
 INSERT INTO public.abonelik VALUES (3, 4, 6, '2026-12-26', '2027-12-26', 14000.00, 'Aktif');
 
-
 --
--- TOC entry 5012 (class 0 OID 49235)
--- Dependencies: 228
 -- Data for Name: abonelikbasvurusu; Type: TABLE DATA; Schema: public; Owner: postgres
 --
 
@@ -709,20 +668,14 @@ INSERT INTO public.abonelikbasvurusu VALUES (3, 1, 4, 2, NULL, 1, '2026-12-11 14
 INSERT INTO public.abonelikbasvurusu VALUES (5, 1, 7, 1, 2, NULL, '2026-12-26 11:33:37.512911', 'Beklemede', NULL, NULL);
 INSERT INTO public.abonelikbasvurusu VALUES (4, 2, 6, 2, NULL, 2, '2026-12-26 11:30:10.754917', 'Onaylandi', '2026-12-26 11:36:01.847783', NULL);
 
-
 --
--- TOC entry 5010 (class 0 OID 49222)
--- Dependencies: 226
 -- Data for Name: abonelikpaketi; Type: TABLE DATA; Schema: public; Owner: postgres
 --
 
 INSERT INTO public.abonelikpaketi VALUES (1, 'Aylık Standart Paket', 'Aylik', 1, 1500.00, '1 ay boyunca 7/24 sınırsız giriş-çıkış', true);
 INSERT INTO public.abonelikpaketi VALUES (2, 'Yıllık Avantaj Paket', 'Yillik', 12, 14000.00, '12 ay sabit park yeri garantili abonelik', true);
 
-
 --
--- TOC entry 5008 (class 0 OID 49206)
--- Dependencies: 224
 -- Data for Name: arac; Type: TABLE DATA; Schema: public; Owner: postgres
 --
 
@@ -732,20 +685,14 @@ INSERT INTO public.arac VALUES (4, 1, '06ANK124', 'BMW', 'M3', 'Siyah', 'Otomobi
 INSERT INTO public.arac VALUES (6, 2, '27 AGT 001', 'Ford', 'puma', 'mavi', 'Otomobil', '2026-12-26 11:29:50.738676');
 INSERT INTO public.arac VALUES (7, 1, '27TT002', 'Audi', 'A5', 'beyaz', 'Otomobil', '2026-12-26 11:33:02.438705');
 
-
 --
--- TOC entry 5004 (class 0 OID 49173)
--- Dependencies: 220
 -- Data for Name: blok; Type: TABLE DATA; Schema: public; Owner: postgres
 --
 
 INSERT INTO public.blok VALUES (2, 1, 'B Blok', 'Kapalı Otopark -1. Kat', 30);
 INSERT INTO public.blok VALUES (1, 1, 'A Blok', 'Ana Giriş Yanı - Açık Alan', 20);
 
-
 --
--- TOC entry 5016 (class 0 OID 49294)
--- Dependencies: 232
 -- Data for Name: giriscikiskaydi; Type: TABLE DATA; Schema: public; Owner: postgres
 --
 
@@ -762,30 +709,21 @@ INSERT INTO public.giriscikiskaydi VALUES (12, NULL, 8, 2, 2, '27TT004', '2026-1
 INSERT INTO public.giriscikiskaydi VALUES (11, NULL, 3, 2, 2, '27 TT 004', '2026-12-26 14:52:26.939658', '2026-12-26 14:55:29.810343', 50.00);
 INSERT INTO public.giriscikiskaydi VALUES (10, NULL, 11, 2, 2, '27 TT 003', '2026-12-26 12:22:49.328495', '2026-12-26 14:55:35.641855', 150.00);
 
-
 --
--- TOC entry 5000 (class 0 OID 49154)
--- Dependencies: 216
 -- Data for Name: musteri; Type: TABLE DATA; Schema: public; Owner: postgres
 --
 
 INSERT INTO public.musteri VALUES (1, 'Mehmet', 'Demir', 'mehmet@gmail.com', '05321112233', '1234', '2026-12-11 11:35:04.097769');
 INSERT INTO public.musteri VALUES (2, 'Ayşe', 'Kaya', 'ayse@gmail.com', '05334445566', '1234', '2026-12-11 11:35:04.097769');
 
-
 --
--- TOC entry 5002 (class 0 OID 49164)
--- Dependencies: 218
 -- Data for Name: otoparkyoneticisi; Type: TABLE DATA; Schema: public; Owner: postgres
 --
 
 INSERT INTO public.otoparkyoneticisi VALUES (1, 'Osmancan', 'Küçdemir', 'admin@otopark.com', '05551112233', '1234');
 INSERT INTO public.otoparkyoneticisi VALUES (2, 'Ahmet', 'Yılmaz', 'ahmet@otopark.com', '05554445566', '1234');
 
-
 --
--- TOC entry 5006 (class 0 OID 49188)
--- Dependencies: 222
 -- Data for Name: parkyeri; Type: TABLE DATA; Schema: public; Owner: postgres
 --
 
@@ -801,370 +739,288 @@ INSERT INTO public.parkyeri VALUES (11, 1, 'A-06', 1, 'Standart', 'Bos');
 INSERT INTO public.parkyeri VALUES (14, 1, 'A-08', 1, 'Standart', 'Bos');
 INSERT INTO public.parkyeri VALUES (10, 1, 'A-05', 1, 'Standart', 'Bakimda');
 
-
 --
--- TOC entry 5031 (class 0 OID 0)
--- Dependencies: 229
 -- Name: abonelik_abonelik_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
 
 SELECT pg_catalog.setval('public.abonelik_abonelik_id_seq', 3, true);
 
-
 --
--- TOC entry 5032 (class 0 OID 0)
--- Dependencies: 227
 -- Name: abonelikbasvurusu_basvuru_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
 
 SELECT pg_catalog.setval('public.abonelikbasvurusu_basvuru_id_seq', 5, true);
 
-
 --
--- TOC entry 5033 (class 0 OID 0)
--- Dependencies: 225
 -- Name: abonelikpaketi_paket_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
 
 SELECT pg_catalog.setval('public.abonelikpaketi_paket_id_seq', 2, true);
 
-
 --
--- TOC entry 5034 (class 0 OID 0)
--- Dependencies: 223
 -- Name: arac_arac_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
 
 SELECT pg_catalog.setval('public.arac_arac_id_seq', 7, true);
 
-
 --
--- TOC entry 5035 (class 0 OID 0)
--- Dependencies: 219
 -- Name: blok_blok_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
 
 SELECT pg_catalog.setval('public.blok_blok_id_seq', 3, true);
 
-
 --
--- TOC entry 5036 (class 0 OID 0)
--- Dependencies: 231
 -- Name: giriscikiskaydi_hareket_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
 
 SELECT pg_catalog.setval('public.giriscikiskaydi_hareket_id_seq', 12, true);
 
-
 --
--- TOC entry 5037 (class 0 OID 0)
--- Dependencies: 215
 -- Name: musteri_musteri_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
 
 SELECT pg_catalog.setval('public.musteri_musteri_id_seq', 2, true);
 
-
 --
--- TOC entry 5038 (class 0 OID 0)
--- Dependencies: 217
 -- Name: otoparkyoneticisi_yonetici_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
 
 SELECT pg_catalog.setval('public.otoparkyoneticisi_yonetici_id_seq', 2, true);
 
-
 --
--- TOC entry 5039 (class 0 OID 0)
--- Dependencies: 221
 -- Name: parkyeri_park_yeri_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
 
 SELECT pg_catalog.setval('public.parkyeri_park_yeri_id_seq', 14, true);
 
-
 --
--- TOC entry 4835 (class 2606 OID 49282)
 -- Name: abonelik abonelik_basvuru_id_key; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.abonelik
     ADD CONSTRAINT abonelik_basvuru_id_key UNIQUE (basvuru_id);
 
-
 --
--- TOC entry 4837 (class 2606 OID 49280)
 -- Name: abonelik abonelik_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.abonelik
     ADD CONSTRAINT abonelik_pkey PRIMARY KEY (abonelik_id);
 
-
 --
--- TOC entry 4833 (class 2606 OID 49245)
 -- Name: abonelikbasvurusu abonelikbasvurusu_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.abonelikbasvurusu
     ADD CONSTRAINT abonelikbasvurusu_pkey PRIMARY KEY (basvuru_id);
 
-
 --
--- TOC entry 4831 (class 2606 OID 49233)
 -- Name: abonelikpaketi abonelikpaketi_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.abonelikpaketi
     ADD CONSTRAINT abonelikpaketi_pkey PRIMARY KEY (paket_id);
 
-
 --
--- TOC entry 4827 (class 2606 OID 49213)
 -- Name: arac arac_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.arac
     ADD CONSTRAINT arac_pkey PRIMARY KEY (arac_id);
 
-
 --
--- TOC entry 4829 (class 2606 OID 49215)
 -- Name: arac arac_plaka_key; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.arac
     ADD CONSTRAINT arac_plaka_key UNIQUE (plaka);
 
-
 --
--- TOC entry 4819 (class 2606 OID 49181)
 -- Name: blok blok_blok_adi_key; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.blok
     ADD CONSTRAINT blok_blok_adi_key UNIQUE (blok_adi);
 
-
 --
--- TOC entry 4821 (class 2606 OID 49179)
 -- Name: blok blok_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.blok
     ADD CONSTRAINT blok_pkey PRIMARY KEY (blok_id);
 
-
 --
--- TOC entry 4839 (class 2606 OID 49302)
 -- Name: giriscikiskaydi giriscikiskaydi_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.giriscikiskaydi
     ADD CONSTRAINT giriscikiskaydi_pkey PRIMARY KEY (hareket_id);
 
-
 --
--- TOC entry 4811 (class 2606 OID 49162)
 -- Name: musteri musteri_eposta_key; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.musteri
     ADD CONSTRAINT musteri_eposta_key UNIQUE (eposta);
 
-
 --
--- TOC entry 4813 (class 2606 OID 49160)
 -- Name: musteri musteri_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.musteri
     ADD CONSTRAINT musteri_pkey PRIMARY KEY (musteri_id);
 
-
 --
--- TOC entry 4815 (class 2606 OID 49171)
 -- Name: otoparkyoneticisi otoparkyoneticisi_eposta_key; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.otoparkyoneticisi
     ADD CONSTRAINT otoparkyoneticisi_eposta_key UNIQUE (eposta);
 
-
 --
--- TOC entry 4817 (class 2606 OID 49169)
 -- Name: otoparkyoneticisi otoparkyoneticisi_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.otoparkyoneticisi
     ADD CONSTRAINT otoparkyoneticisi_pkey PRIMARY KEY (yonetici_id);
 
-
 --
--- TOC entry 4823 (class 2606 OID 49199)
 -- Name: parkyeri parkyeri_blok_id_yer_no_key; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.parkyeri
     ADD CONSTRAINT parkyeri_blok_id_yer_no_key UNIQUE (blok_id, yer_no);
 
-
 --
--- TOC entry 4825 (class 2606 OID 49197)
 -- Name: parkyeri parkyeri_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.parkyeri
     ADD CONSTRAINT parkyeri_pkey PRIMARY KEY (park_yeri_id);
 
-
 --
--- TOC entry 4855 (class 2620 OID 65537)
 -- Name: giriscikiskaydi trg_arac_giris_cikis; Type: TRIGGER; Schema: public; Owner: postgres
 --
 
 CREATE TRIGGER trg_arac_giris_cikis BEFORE INSERT OR UPDATE ON public.giriscikiskaydi FOR EACH ROW EXECUTE FUNCTION public.fn_arac_giris_cikis_yonet();
 
-
 --
--- TOC entry 4854 (class 2620 OID 65539)
 -- Name: abonelikbasvurusu trg_basvuru_onay; Type: TRIGGER; Schema: public; Owner: postgres
 --
 
 CREATE TRIGGER trg_basvuru_onay BEFORE UPDATE ON public.abonelikbasvurusu FOR EACH ROW EXECUTE FUNCTION public.fn_basvuru_onay_islem();
 
+--
+-- Name: blok trg_blok_kapasite; Type: TRIGGER; Schema: public; Owner: postgres
+--
+
+CREATE TRIGGER trg_blok_kapasite BEFORE UPDATE OF kapasite ON public.blok FOR EACH ROW EXECUTE FUNCTION public.fn_blok_kapasite_kontrol();
 
 --
--- TOC entry 4848 (class 2606 OID 49283)
+-- Name: parkyeri trg_parkyeri_kapasite; Type: TRIGGER; Schema: public; Owner: postgres
+--
+
+CREATE TRIGGER trg_parkyeri_kapasite BEFORE INSERT OR UPDATE OF blok_id ON public.parkyeri FOR EACH ROW EXECUTE FUNCTION public.fn_blok_kapasite_kontrol();
+
+--
 -- Name: abonelik abonelik_basvuru_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.abonelik
     ADD CONSTRAINT abonelik_basvuru_id_fkey FOREIGN KEY (basvuru_id) REFERENCES public.abonelikbasvurusu(basvuru_id) ON DELETE CASCADE;
 
-
 --
--- TOC entry 4849 (class 2606 OID 49288)
 -- Name: abonelik abonelik_park_yeri_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.abonelik
     ADD CONSTRAINT abonelik_park_yeri_id_fkey FOREIGN KEY (park_yeri_id) REFERENCES public.parkyeri(park_yeri_id);
 
-
 --
--- TOC entry 4843 (class 2606 OID 49251)
 -- Name: abonelikbasvurusu abonelikbasvurusu_arac_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.abonelikbasvurusu
     ADD CONSTRAINT abonelikbasvurusu_arac_id_fkey FOREIGN KEY (arac_id) REFERENCES public.arac(arac_id) ON DELETE CASCADE;
 
-
 --
--- TOC entry 4844 (class 2606 OID 49246)
 -- Name: abonelikbasvurusu abonelikbasvurusu_musteri_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.abonelikbasvurusu
     ADD CONSTRAINT abonelikbasvurusu_musteri_id_fkey FOREIGN KEY (musteri_id) REFERENCES public.musteri(musteri_id) ON DELETE CASCADE;
 
-
 --
--- TOC entry 4845 (class 2606 OID 49256)
 -- Name: abonelikbasvurusu abonelikbasvurusu_paket_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.abonelikbasvurusu
     ADD CONSTRAINT abonelikbasvurusu_paket_id_fkey FOREIGN KEY (paket_id) REFERENCES public.abonelikpaketi(paket_id);
 
-
 --
--- TOC entry 4846 (class 2606 OID 49261)
 -- Name: abonelikbasvurusu abonelikbasvurusu_tercih_blok_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.abonelikbasvurusu
     ADD CONSTRAINT abonelikbasvurusu_tercih_blok_id_fkey FOREIGN KEY (tercih_blok_id) REFERENCES public.blok(blok_id) ON DELETE SET NULL;
 
-
 --
--- TOC entry 4847 (class 2606 OID 49266)
 -- Name: abonelikbasvurusu abonelikbasvurusu_yonetici_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.abonelikbasvurusu
     ADD CONSTRAINT abonelikbasvurusu_yonetici_id_fkey FOREIGN KEY (yonetici_id) REFERENCES public.otoparkyoneticisi(yonetici_id) ON DELETE SET NULL;
 
-
 --
--- TOC entry 4842 (class 2606 OID 49216)
 -- Name: arac arac_musteri_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.arac
     ADD CONSTRAINT arac_musteri_id_fkey FOREIGN KEY (musteri_id) REFERENCES public.musteri(musteri_id) ON DELETE CASCADE;
 
-
 --
--- TOC entry 4840 (class 2606 OID 49182)
 -- Name: blok blok_yonetici_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.blok
     ADD CONSTRAINT blok_yonetici_id_fkey FOREIGN KEY (yonetici_id) REFERENCES public.otoparkyoneticisi(yonetici_id) ON DELETE SET NULL;
 
-
 --
--- TOC entry 4850 (class 2606 OID 49303)
 -- Name: giriscikiskaydi giriscikiskaydi_arac_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.giriscikiskaydi
     ADD CONSTRAINT giriscikiskaydi_arac_id_fkey FOREIGN KEY (arac_id) REFERENCES public.arac(arac_id) ON DELETE SET NULL;
 
-
 --
--- TOC entry 4851 (class 2606 OID 49318)
 -- Name: giriscikiskaydi giriscikiskaydi_cikis_onaylayan_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.giriscikiskaydi
     ADD CONSTRAINT giriscikiskaydi_cikis_onaylayan_id_fkey FOREIGN KEY (cikis_onaylayan_id) REFERENCES public.otoparkyoneticisi(yonetici_id);
 
-
 --
--- TOC entry 4852 (class 2606 OID 49313)
 -- Name: giriscikiskaydi giriscikiskaydi_giris_onaylayan_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.giriscikiskaydi
     ADD CONSTRAINT giriscikiskaydi_giris_onaylayan_id_fkey FOREIGN KEY (giris_onaylayan_id) REFERENCES public.otoparkyoneticisi(yonetici_id);
 
-
 --
--- TOC entry 4853 (class 2606 OID 49308)
 -- Name: giriscikiskaydi giriscikiskaydi_park_yeri_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.giriscikiskaydi
     ADD CONSTRAINT giriscikiskaydi_park_yeri_id_fkey FOREIGN KEY (park_yeri_id) REFERENCES public.parkyeri(park_yeri_id);
 
-
 --
--- TOC entry 4841 (class 2606 OID 49200)
 -- Name: parkyeri parkyeri_blok_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.parkyeri
     ADD CONSTRAINT parkyeri_blok_id_fkey FOREIGN KEY (blok_id) REFERENCES public.blok(blok_id) ON DELETE CASCADE;
 
-
--- Completed on 2026-12-26 15:18:34
-
 --
 -- PostgreSQL database dump complete
 --
-
-\unrestrict N5IrLjGvEBbdvfZIXApmg7QM0VQCCalbE7xAPmOcV4iaBCYEl6GjlqEqQULHctX
 
