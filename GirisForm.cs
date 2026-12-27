@@ -1,6 +1,7 @@
 using System.Data;
 using System.Drawing.Drawing2D;
 using System.Net.Mail;
+using System.Reflection;
 using Npgsql;
 
 namespace AkilliOtoparkSistemi;
@@ -14,21 +15,182 @@ public partial class GirisForm : Form
         YeniKayit
     }
 
-    private static readonly Color ColorMusteriAccent = Color.FromArgb(37, 99, 235);
-    private static readonly Color ColorYoneticiAccent = Color.FromArgb(15, 118, 110);
-    private static readonly Color ColorKayitAccent = Color.FromArgb(5, 150, 105);
-    private static readonly Color ColorTabInactiveBg = Color.FromArgb(248, 250, 252);
-    private static readonly Color ColorTabInactiveFg = Color.FromArgb(100, 116, 139);
-    private static readonly Color ColorError = Color.FromArgb(220, 38, 38);
-    private static readonly Color ColorSuccess = Color.FromArgb(5, 150, 105);
+    // Nötr Zinc Monokrom Palet (Stripe / Linear)
+    private static readonly Color ColorPrimary = Color.FromArgb(24, 24, 27);           // #18181B
+    private static readonly Color ColorPrimaryHover = Color.FromArgb(39, 39, 42);      // #27272A
+    private static readonly Color ColorPrimaryDown = Color.FromArgb(63, 63, 70);       // #3F3F46
 
+    private static readonly Color ColorTabInactiveBg = Color.FromArgb(244, 244, 245);  // #F4F4F5
+    private static readonly Color ColorTabHoverBg = Color.FromArgb(228, 228, 231);     // #E4E4E7
+    private static readonly Color ColorTabDownBg = Color.FromArgb(212, 212, 216);      // #D4D4D8
+    private static readonly Color ColorTabInactiveFg = Color.FromArgb(113, 113, 122);  // #71717A
+
+    private static readonly Color ColorBorder = Color.FromArgb(228, 228, 231);         // #E4E4E7
+    private static readonly Color ColorTextPrimary = Color.FromArgb(24, 24, 27);       // #18181B
+
+    private static readonly Color ColorBadgeBg = Color.FromArgb(244, 244, 245);        // #F4F4F5
+    private static readonly Color ColorBadgeFg = Color.FromArgb(113, 113, 122);        // #71717A
+
+    private static readonly Color ColorError = Color.FromArgb(185, 28, 28);            // #B91C1C
+    private static readonly Color ColorErrorBg = Color.FromArgb(254, 242, 242);        // #FEF2F2
+    private static readonly Color ColorSuccess = Color.FromArgb(21, 128, 61);          // #15803D
+    private static readonly Color ColorSuccessBg = Color.FromArgb(240, 253, 244);      // #F0FDF4
+
+    private static readonly Font FontTabActive = new("Segoe UI Semibold", 9.5F, FontStyle.Regular);
+    private static readonly Font FontTabInactive = new("Segoe UI", 9.5F, FontStyle.Regular);
+
+    private readonly List<Panel> _inputWrappers = [];
     private AktifSekme _aktifSekme = AktifSekme.MusteriGirisi;
 
     public GirisForm()
     {
         InitializeComponent();
+        InitializeModernUi();
         SekmeDegistir(AktifSekme.MusteriGirisi);
     }
+
+    protected override void OnShown(EventArgs e)
+    {
+        base.OnShown(e);
+        if (_aktifSekme == AktifSekme.YeniKayit)
+        {
+            txtKayitAd.Focus();
+        }
+        else
+        {
+            txtGirisEposta.Focus();
+        }
+    }
+
+    private void InitializeModernUi()
+    {
+        DoubleBuffered = true;
+
+        EnableDoubleBuffering(pnlBrand);
+        EnableDoubleBuffering(pnlLogoBadge);
+        EnableDoubleBuffering(pnlMain);
+        EnableDoubleBuffering(pnlCard);
+        EnableDoubleBuffering(pnlTabs);
+        EnableDoubleBuffering(pnlGiris);
+        EnableDoubleBuffering(pnlKayit);
+
+        btnKayitOl.FlatAppearance.MouseOverBackColor = ColorPrimaryHover;
+        btnKayitOl.FlatAppearance.MouseDownBackColor = ColorPrimaryDown;
+
+        pnlTabs.Paint += (_, e) =>
+        {
+            using var pen = new Pen(ColorBorder, 1);
+            e.Graphics.DrawLine(pen, 0, pnlTabs.Height - 1, pnlTabs.Width, pnlTabs.Height - 1);
+        };
+
+        ModernizeTextBox(txtGirisEposta, 40);
+        ModernizeTextBox(txtGirisSifre, 40);
+
+        ModernizeTextBox(txtKayitAd, 36);
+        ModernizeTextBox(txtKayitSoyad, 36);
+        ModernizeTextBox(txtKayitEposta, 36);
+        ModernizeTextBox(txtKayitTelefon, 36);
+        ModernizeTextBox(txtKayitSifre, 36);
+        ModernizeTextBox(txtKayitSifreTekrar, 36);
+
+        AttachMessageBannerPainting(lblGirisMesaj);
+        AttachMessageBannerPainting(lblKayitMesaj);
+    }
+
+    private static void EnableDoubleBuffering(Control control)
+    {
+        typeof(Control).GetProperty(
+            "DoubleBuffered",
+            BindingFlags.Instance | BindingFlags.NonPublic)?.SetValue(control, true);
+    }
+
+    private void ModernizeTextBox(TextBox textBox, int wrapperHeight)
+    {
+        Control? parent = textBox.Parent;
+        if (parent is null)
+        {
+            return;
+        }
+
+        Point originalLocation = textBox.Location;
+        int originalWidth = textBox.Width;
+        int originalTabIndex = textBox.TabIndex;
+
+        var wrapper = new Panel
+        {
+            BackColor = Color.White,
+            Cursor = Cursors.IBeam,
+            Location = originalLocation,
+            Size = new Size(originalWidth, textBox.LogicalToDeviceUnits(wrapperHeight)),
+            TabIndex = originalTabIndex,
+            TabStop = false
+        };
+        EnableDoubleBuffering(wrapper);
+
+        parent.Controls.Remove(textBox);
+
+        textBox.BorderStyle = BorderStyle.None;
+        textBox.BackColor = Color.White;
+        textBox.ForeColor = ColorTextPrimary;
+        textBox.TabIndex = 0;
+
+        int horizontalPadding = 12;
+        textBox.Width = Math.Max(40, wrapper.Width - (horizontalPadding * 2));
+        // Ekran ölçeği büyükken harflerin alt kısmı kesilmesin diye kutuya küçük bir pay bırakılır.
+        textBox.AutoSize = false;
+        textBox.Height = textBox.PreferredHeight + textBox.LogicalToDeviceUnits(4);
+        int topOffset = Math.Max(0, (wrapper.Height - textBox.Height) / 2);
+        textBox.Location = new Point(horizontalPadding, topOffset);
+        textBox.Anchor = AnchorStyles.Left | AnchorStyles.Right;
+
+        wrapper.Controls.Add(textBox);
+        parent.Controls.Add(wrapper);
+
+        wrapper.Click += (_, _) => textBox.Focus();
+        textBox.Enter += (_, _) => wrapper.Invalidate();
+        textBox.Leave += (_, _) => wrapper.Invalidate();
+        wrapper.Paint += (_, e) =>
+        {
+            e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+            bool focused = textBox.Focused;
+            Color borderColor = focused ? GetActiveAccentColor() : ColorBorder;
+            float borderWidth = focused ? 1.5F : 1F;
+
+            var rect = new Rectangle(0, 0, wrapper.Width - 1, wrapper.Height - 1);
+            using var path = CreateRoundedRectPath(rect, 6);
+            using var pen = new Pen(borderColor, borderWidth);
+            e.Graphics.DrawPath(pen, path);
+        };
+
+        _inputWrappers.Add(wrapper);
+    }
+
+    private static void AttachMessageBannerPainting(Label label)
+    {
+        label.TextChanged += (_, _) =>
+        {
+            bool hasMessage = !string.IsNullOrWhiteSpace(label.Text);
+            label.Visible = hasMessage;
+            if (!hasMessage)
+            {
+                label.BackColor = Color.White;
+            }
+            label.Invalidate();
+        };
+
+        label.Paint += (_, e) =>
+        {
+            if (string.IsNullOrWhiteSpace(label.Text))
+            {
+                return;
+            }
+
+            using var barBrush = new SolidBrush(label.ForeColor);
+            e.Graphics.FillRectangle(barBrush, 0, 0, 3, label.Height);
+        };
+    }
+
+    private static Color GetActiveAccentColor() => ColorPrimary;
 
     private void SekmeDegistir(AktifSekme yeniSekme)
     {
@@ -43,18 +205,20 @@ public partial class GirisForm : Form
         switch (yeniSekme)
         {
             case AktifSekme.MusteriGirisi:
-                SetActiveTabButton(btnTabMusteri, ColorMusteriAccent, 0);
+                SetActiveTabButton(btnTabMusteri, ColorPrimary, 0);
                 pnlKayit.Visible = false;
                 pnlGiris.Visible = true;
 
                 lblRolBadge.Text = "MÜŞTERİ PORTALI";
-                lblRolBadge.BackColor = Color.FromArgb(219, 234, 254);
-                lblRolBadge.ForeColor = Color.FromArgb(29, 78, 216);
+                lblRolBadge.BackColor = ColorBadgeBg;
+                lblRolBadge.ForeColor = ColorBadgeFg;
 
                 lblGirisBaslik.Text = "Müşteri Girişi";
                 lblGirisAciklama.Text = "Araçlarınızı ve abonelik başvurularınızı takip etmek için hesabınıza giriş yapın.";
                 btnGirisYap.Text = "Müşteri Olarak Giriş Yap";
-                btnGirisYap.BackColor = ColorMusteriAccent;
+                btnGirisYap.BackColor = ColorPrimary;
+                btnGirisYap.FlatAppearance.MouseOverBackColor = ColorPrimaryHover;
+                btnGirisYap.FlatAppearance.MouseDownBackColor = ColorPrimaryDown;
                 lnkYeniKayit.Visible = true;
 
                 AcceptButton = btnGirisYap;
@@ -62,18 +226,20 @@ public partial class GirisForm : Form
                 break;
 
             case AktifSekme.YoneticiGirisi:
-                SetActiveTabButton(btnTabYonetici, ColorYoneticiAccent, btnTabMusteri.Width);
+                SetActiveTabButton(btnTabYonetici, ColorPrimary, btnTabMusteri.Width);
                 pnlKayit.Visible = false;
                 pnlGiris.Visible = true;
 
                 lblRolBadge.Text = "YÖNETİCİ PANELİ";
-                lblRolBadge.BackColor = Color.FromArgb(204, 251, 241);
-                lblRolBadge.ForeColor = Color.FromArgb(15, 118, 110);
+                lblRolBadge.BackColor = ColorBadgeBg;
+                lblRolBadge.ForeColor = ColorBadgeFg;
 
                 lblGirisBaslik.Text = "Otopark Yöneticisi Girişi";
                 lblGirisAciklama.Text = "Araç giriş-çıkış, blok yönetimi, abonelik onayları ve raporlar için giriş yapın.";
                 btnGirisYap.Text = "Yönetici Olarak Giriş Yap";
-                btnGirisYap.BackColor = ColorYoneticiAccent;
+                btnGirisYap.BackColor = ColorPrimary;
+                btnGirisYap.FlatAppearance.MouseOverBackColor = ColorPrimaryHover;
+                btnGirisYap.FlatAppearance.MouseDownBackColor = ColorPrimaryDown;
                 lnkYeniKayit.Visible = false;
 
                 AcceptButton = btnGirisYap;
@@ -81,7 +247,7 @@ public partial class GirisForm : Form
                 break;
 
             case AktifSekme.YeniKayit:
-                SetActiveTabButton(btnTabKayit, ColorKayitAccent, btnTabMusteri.Width + btnTabYonetici.Width);
+                SetActiveTabButton(btnTabKayit, ColorPrimary, btnTabMusteri.Width + btnTabYonetici.Width);
                 pnlGiris.Visible = false;
                 pnlKayit.Visible = true;
 
@@ -89,23 +255,33 @@ public partial class GirisForm : Form
                 txtKayitAd.Focus();
                 break;
         }
+
+        foreach (Panel wrapper in _inputWrappers)
+        {
+            wrapper.Invalidate();
+        }
     }
 
     private static void ResetTabButton(Button btn)
     {
         btn.BackColor = ColorTabInactiveBg;
         btn.ForeColor = ColorTabInactiveFg;
-        btn.Font = new Font("Segoe UI", 9.5F, FontStyle.Regular);
+        btn.Font = FontTabInactive;
+        btn.FlatAppearance.MouseOverBackColor = ColorTabHoverBg;
+        btn.FlatAppearance.MouseDownBackColor = ColorTabDownBg;
     }
 
     private void SetActiveTabButton(Button btn, Color accentColor, int indicatorLeft)
     {
         btn.BackColor = Color.White;
         btn.ForeColor = accentColor;
-        btn.Font = new Font("Segoe UI Semibold", 9.5F, FontStyle.Bold);
+        btn.Font = FontTabActive;
+        btn.FlatAppearance.MouseOverBackColor = Color.White;
+        btn.FlatAppearance.MouseDownBackColor = Color.White;
         pnlTabIndicator.BackColor = accentColor;
         pnlTabIndicator.Location = new Point(indicatorLeft, pnlTabs.Height - pnlTabIndicator.Height);
         pnlTabIndicator.Width = btn.Width;
+        pnlTabIndicator.BringToFront();
     }
 
     private void BtnTabMusteri_Click(object? sender, EventArgs e) => SekmeDegistir(AktifSekme.MusteriGirisi);
@@ -424,12 +600,12 @@ public partial class GirisForm : Form
 
             if (DbHelper.TestConnection(out string? hata))
             {
-                lblDbStatus.ForeColor = Color.FromArgb(52, 211, 153);
+                lblDbStatus.ForeColor = ColorSuccess;
                 lblDbStatus.Text = "Bağlantı başarılı: otopark_db aktif.";
             }
             else
             {
-                lblDbStatus.ForeColor = Color.FromArgb(248, 113, 113);
+                lblDbStatus.ForeColor = ColorError;
                 lblDbStatus.Text = $"Bağlantı başarısız: {KisaHataMetni(hata ?? "PostgreSQL erişilemiyor.")}";
             }
         }
@@ -454,12 +630,14 @@ public partial class GirisForm : Form
     private void GirisMesajGoster(string mesaj, bool hataMi)
     {
         lblGirisMesaj.ForeColor = hataMi ? ColorError : ColorSuccess;
+        lblGirisMesaj.BackColor = hataMi ? ColorErrorBg : ColorSuccessBg;
         lblGirisMesaj.Text = mesaj;
     }
 
     private void KayitMesajGoster(string mesaj, bool hataMi)
     {
         lblKayitMesaj.ForeColor = hataMi ? ColorError : ColorSuccess;
+        lblKayitMesaj.BackColor = hataMi ? ColorErrorBg : ColorSuccessBg;
         lblKayitMesaj.Text = mesaj;
     }
 
@@ -488,15 +666,11 @@ public partial class GirisForm : Form
         e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
 
         var rect = new Rectangle(0, 0, pnlLogoBadge.Width - 1, pnlLogoBadge.Height - 1);
-        using var path = CreateRoundedRectPath(rect, 14);
-        using var brush = new LinearGradientBrush(
-            rect,
-            Color.FromArgb(14, 165, 233),
-            Color.FromArgb(37, 99, 235),
-            LinearGradientMode.ForwardDiagonal);
+        using var path = CreateRoundedRectPath(rect, 10);
+        using var brush = new SolidBrush(ColorPrimary);
         e.Graphics.FillPath(brush, path);
 
-        using var font = new Font("Segoe UI", 24F, FontStyle.Bold);
+        using var font = new Font("Segoe UI", 20F, FontStyle.Bold);
         using var sf = new StringFormat
         {
             Alignment = StringAlignment.Center,
@@ -507,7 +681,7 @@ public partial class GirisForm : Form
 
     private void PnlCard_Paint(object? sender, PaintEventArgs e)
     {
-        using var pen = new Pen(Color.FromArgb(226, 232, 240), 1);
+        using var pen = new Pen(ColorBorder, 1);
         e.Graphics.DrawRectangle(pen, 0, 0, pnlCard.Width - 1, pnlCard.Height - 1);
     }
 

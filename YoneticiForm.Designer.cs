@@ -4,6 +4,20 @@ partial class YoneticiForm
 {
     private System.ComponentModel.IContainer components = null;
 
+    // Sol Kenar Çubuğu (Sidebar)
+    private Panel pnlSidebar = null!;
+    private Panel pnlSidebarBrand = null!;
+    private Panel pnlSidebarLogo = null!;
+    private Label lblSidebarTitle = null!;
+    private Label lblSidebarSubtitle = null!;
+    private Panel pnlSidebarDivider = null!;
+    private Label lblMenuBaslik = null!;
+    private Button btnNavBlokPark = null!;
+    private Button btnNavPaketler = null!;
+    private Button btnNavBasvurular = null!;
+    private Button btnNavGirisCikis = null!;
+    private Button btnNavRaporlar = null!;
+
     // Üst Başlık
     private Panel pnlHeader = null!;
     private Panel pnlHeaderRight = null!;
@@ -152,64 +166,181 @@ partial class YoneticiForm
     {
         components = new System.ComponentModel.Container();
 
-        // Form temel ayarları
         SuspendLayout();
         AutoScaleDimensions = new SizeF(7F, 15F);
         AutoScaleMode = AutoScaleMode.Font;
-        BackColor = Color.FromArgb(241, 245, 249);
-        ClientSize = new Size(1220, 760);
-        MinimumSize = new Size(1080, 680);
-        Font = new Font("Segoe UI", 9.5F, FontStyle.Regular);
+        BackColor = Color.FromArgb(250, 250, 250);
+        ClientSize = new Size(1344, 784);
+        DoubleBuffered = true;
+        Font = new Font("Segoe UI", 10F, FontStyle.Regular);
+        MinimumSize = new Size(1184, 688);
         Name = "YoneticiForm";
         StartPosition = FormStartPosition.CenterScreen;
         Text = "Akıllı Otopark ve Abonelik Yönetim Sistemi — Yönetici Paneli";
 
-        // Üst Başlık Paneli
+        // ============================================================
+        // SOL KENAR ÇUBUĞU (NÖTR ZINC SIDEBAR — #F4F4F5 + 1px #E4E4E7)
+        // ============================================================
+        pnlSidebar = new Panel
+        {
+            Name = "pnlSidebar",
+            Dock = DockStyle.Left,
+            Width = 240,
+            Padding = new Padding(0, 0, 1, 0),
+            BackColor = Color.FromArgb(244, 244, 245)
+        };
+        pnlSidebar.Paint += (s, e) =>
+        {
+            if (s is Panel p)
+            {
+                using var pen = new Pen(Color.FromArgb(228, 228, 231), 1);
+                e.Graphics.DrawLine(pen, p.Width - 1, 0, p.Width - 1, p.Height);
+            }
+        };
+
+        pnlSidebarBrand = new Panel
+        {
+            Name = "pnlSidebarBrand",
+            Dock = DockStyle.Top,
+            Height = 56,
+            BackColor = Color.FromArgb(244, 244, 245)
+        };
+
+        pnlSidebarLogo = new Panel
+        {
+            Name = "pnlSidebarLogo",
+            Location = new Point(24, 13),
+            Size = new Size(30, 30),
+            BackColor = Color.Transparent
+        };
+        pnlSidebarLogo.Paint += PnlSidebarLogo_Paint;
+
+        lblSidebarTitle = new Label
+        {
+            Name = "lblSidebarTitle",
+            AutoSize = true,
+            Font = new Font("Segoe UI Semibold", 10.5F, FontStyle.Bold),
+            ForeColor = Color.FromArgb(24, 24, 27),
+            Location = new Point(62, 11),
+            Text = "Akıllı Otopark"
+        };
+
+        lblSidebarSubtitle = new Label
+        {
+            Name = "lblSidebarSubtitle",
+            AutoSize = true,
+            Font = new Font("Segoe UI", 8F, FontStyle.Regular),
+            ForeColor = Color.FromArgb(113, 113, 122),
+            Location = new Point(62, 29),
+            Text = "Yönetici Paneli"
+        };
+
+        pnlSidebarDivider = new Panel
+        {
+            Name = "pnlSidebarDivider",
+            Dock = DockStyle.Bottom,
+            Height = 1,
+            BackColor = Color.FromArgb(228, 228, 231)
+        };
+
+        pnlSidebarBrand.Controls.Add(pnlSidebarLogo);
+        pnlSidebarBrand.Controls.Add(lblSidebarTitle);
+        pnlSidebarBrand.Controls.Add(lblSidebarSubtitle);
+        pnlSidebarBrand.Controls.Add(pnlSidebarDivider);
+
+        lblMenuBaslik = new Label
+        {
+            Name = "lblMenuBaslik",
+            AutoSize = true,
+            Font = new Font("Segoe UI Semibold", 8F, FontStyle.Regular),
+            ForeColor = Color.FromArgb(113, 113, 122),
+            Location = new Point(24, 72),
+            Text = "YÖNETİM"
+        };
+
+        btnNavBlokPark = CreateSidebarButton("btnNavBlokPark", "Blok ve Park Yeri", new Point(16, 96));
+        btnNavPaketler = CreateSidebarButton("btnNavPaketler", "Abonelik Paketleri", new Point(16, 136));
+        btnNavBasvurular = CreateSidebarButton("btnNavBasvurular", "Başvuru Onayı", new Point(16, 176));
+        btnNavGirisCikis = CreateSidebarButton("btnNavGirisCikis", "Araç Giriş-Çıkış", new Point(16, 216));
+        btnNavRaporlar = CreateSidebarButton("btnNavRaporlar", "Raporlar ve Bakım", new Point(16, 256));
+
+        btnNavBlokPark.Click += (_, _) => tabMain.SelectedTab = tabBlokPark;
+        btnNavPaketler.Click += (_, _) => tabMain.SelectedTab = tabPaketler;
+        btnNavBasvurular.Click += (_, _) => tabMain.SelectedTab = tabBasvurular;
+        btnNavGirisCikis.Click += (_, _) => tabMain.SelectedTab = tabGirisCikis;
+        btnNavRaporlar.Click += (_, _) => tabMain.SelectedTab = tabRaporlar;
+
+        pnlSidebar.Controls.Add(btnNavRaporlar);
+        pnlSidebar.Controls.Add(btnNavGirisCikis);
+        pnlSidebar.Controls.Add(btnNavBasvurular);
+        pnlSidebar.Controls.Add(btnNavPaketler);
+        pnlSidebar.Controls.Add(btnNavBlokPark);
+        pnlSidebar.Controls.Add(lblMenuBaslik);
+        pnlSidebar.Controls.Add(pnlSidebarBrand);
+
+        // ============================================================
+        // ÜST BAŞLIK PANELİ (#FFFFFF + 1px #E4E4E7 ALT ÇİZGİ)
+        // ============================================================
         pnlHeader = new Panel
         {
+            Name = "pnlHeader",
             Dock = DockStyle.Top,
-            Height = 70,
-            BackColor = Color.FromArgb(15, 23, 42),
-            Padding = new Padding(20, 10, 20, 10)
+            Height = 56,
+            BackColor = Color.White,
+            Padding = new Padding(24, 6, 24, 6)
+        };
+        pnlHeader.Paint += (s, e) =>
+        {
+            if (s is Panel p)
+            {
+                using var pen = new Pen(Color.FromArgb(228, 228, 231), 1);
+                e.Graphics.DrawLine(pen, 0, p.Height - 1, p.Width, p.Height - 1);
+            }
         };
 
         lblAppTitle = new Label
         {
+            Name = "lblAppTitle",
             AutoSize = true,
-            Font = new Font("Segoe UI", 14.5F, FontStyle.Bold),
-            ForeColor = Color.White,
-            Location = new Point(20, 12),
-            Text = "AKILLI OTOPARK  |  YÖNETİCİ PANELİ"
+            Font = new Font("Segoe UI", 13.5F, FontStyle.Bold),
+            ForeColor = Color.FromArgb(24, 24, 27),
+            Location = new Point(24, 7),
+            Text = "Blok ve Park Yeri Yönetimi"
         };
 
         lblAppSubtitle = new Label
         {
+            Name = "lblAppSubtitle",
             AutoSize = true,
-            Font = new Font("Segoe UI", 9F, FontStyle.Regular),
-            ForeColor = Color.FromArgb(148, 163, 184),
-            Location = new Point(22, 40),
-            Text = "Blok, Park Yeri, Abonelik, Anlık Giriş-Çıkış ve Raporlama Yönetimi"
+            Font = new Font("Segoe UI", 8.5F, FontStyle.Regular),
+            ForeColor = Color.FromArgb(113, 113, 122),
+            Location = new Point(24, 32),
+            Text = "Otopark bloklarını, kapasitelerini ve park yeri durumlarını yönetin"
         };
 
         pnlHeaderRight = new Panel
         {
+            Name = "pnlHeaderRight",
             Dock = DockStyle.Right,
-            Width = 430,
+            Width = 432,
             BackColor = Color.Transparent
         };
 
         lblYoneticiBilgi = new Label
         {
+            Name = "lblYoneticiBilgi",
             AutoSize = false,
-            Font = new Font("Segoe UI Semibold", 9.5F, FontStyle.Bold),
-            ForeColor = Color.FromArgb(226, 232, 240),
-            Location = new Point(0, 8),
-            Size = new Size(275, 36),
+            Font = new Font("Segoe UI", 8.5F, FontStyle.Regular),
+            ForeColor = Color.FromArgb(24, 24, 27),
+            Location = new Point(0, 4),
+            Size = new Size(300, 36),
             TextAlign = ContentAlignment.MiddleRight,
             Text = "Yönetici"
         };
 
-        btnOturumuKapat = CreateActionButton("Oturumu Kapat", Color.FromArgb(220, 38, 38), new Point(288, 8), new Size(134, 34));
+        btnOturumuKapat = CreateSecondaryButton("Oturumu Kapat", new Point(316, 7), new Size(112, 30));
+        btnOturumuKapat.Name = "btnOturumuKapat";
+        btnOturumuKapat.Font = new Font("Segoe UI Semibold", 8.5F, FontStyle.Regular);
         btnOturumuKapat.Click += BtnOturumuKapat_Click;
 
         pnlHeaderRight.Controls.Add(lblYoneticiBilgi);
@@ -219,20 +350,25 @@ partial class YoneticiForm
         pnlHeader.Controls.Add(lblAppTitle);
         pnlHeader.Controls.Add(lblAppSubtitle);
 
-        // Ana İçerik Paneli ve TabControl
+        // ============================================================
+        // ANA İÇERİK PANELİ VE SEAMLESS TABCONTROL (#FAFAFA)
+        // ============================================================
         pnlBody = new Panel
         {
+            Name = "pnlBody",
             Dock = DockStyle.Fill,
-            Padding = new Padding(14),
-            BackColor = Color.FromArgb(241, 245, 249)
+            Padding = new Padding(24, 16, 24, 16),
+            BackColor = Color.FromArgb(250, 250, 250)
         };
 
-        tabMain = new TabControl
+        tabMain = new BorderlessTabControl
         {
+            Name = "tabMain",
             Dock = DockStyle.Fill,
-            Font = new Font("Segoe UI Semibold", 9.5F, FontStyle.Bold),
-            Padding = new Point(14, 6),
-            SizeMode = TabSizeMode.Normal
+            Appearance = TabAppearance.FlatButtons,
+            ItemSize = new Size(0, 1),
+            SizeMode = TabSizeMode.Fixed,
+            Font = new Font("Segoe UI", 10F, FontStyle.Regular)
         };
         tabMain.SelectedIndexChanged += TabMain_SelectedIndexChanged;
 
@@ -241,60 +377,86 @@ partial class YoneticiForm
         // ============================================================
         tabBlokPark = new TabPage("1. Blok ve Park Yeri")
         {
+            Name = "tabBlokPark",
             AutoScroll = true,
-            BackColor = Color.FromArgb(241, 245, 249),
-            Padding = new Padding(10),
-            Font = new Font("Segoe UI", 9.5F, FontStyle.Regular)
+            BackColor = Color.FromArgb(250, 250, 250),
+            Padding = new Padding(0),
+            Font = new Font("Segoe UI", 10F, FontStyle.Regular)
         };
 
         splitBlokPark = new SplitContainer();
         ((System.ComponentModel.ISupportInitialize)splitBlokPark).BeginInit();
+        splitBlokPark.Name = "splitBlokPark";
         splitBlokPark.Dock = DockStyle.Fill;
         splitBlokPark.Orientation = Orientation.Vertical;
-        splitBlokPark.Size = new Size(1160, 600);
-        splitBlokPark.SplitterWidth = 10;
-        splitBlokPark.BackColor = Color.FromArgb(241, 245, 249);
-        splitBlokPark.Panel1MinSize = 250;
-        splitBlokPark.Panel2MinSize = 250;
+        splitBlokPark.Size = new Size(1056, 600);
+        splitBlokPark.SplitterWidth = 16;
+        splitBlokPark.BackColor = Color.FromArgb(250, 250, 250);
+        splitBlokPark.Panel1MinSize = 424;
+        splitBlokPark.Panel2MinSize = 424;
         splitBlokPark.Panel1.AutoScroll = true;
         splitBlokPark.Panel2.AutoScroll = true;
-        splitBlokPark.SplitterDistance = 575;
+        splitBlokPark.SplitterDistance = 520;
         ((System.ComponentModel.ISupportInitialize)splitBlokPark).EndInit();
 
         // Sol: Blok Formu
-        pnlBlokForm = CreateCardPanel(DockStyle.Top, 204);
-        lblBlokFormBaslik = CreateSectionTitle("Blok Yönetimi", new Point(16, 12));
+        pnlBlokForm = CreateCardPanel(DockStyle.Top, 236);
+        pnlBlokForm.Name = "pnlBlokForm";
+
+        lblBlokFormBaslik = CreateSectionTitle("Blok Yönetimi", new Point(24, 16));
+        lblBlokFormBaslik.Name = "lblBlokFormBaslik";
+
         lblBlokSecimDurum = new Label
         {
+            Name = "lblBlokSecimDurum",
             AutoSize = true,
-            Font = new Font("Segoe UI", 8.5F, FontStyle.Italic),
-            ForeColor = Color.FromArgb(100, 116, 139),
-            Location = new Point(155, 16),
+            BackColor = Color.FromArgb(244, 244, 245),
+            Font = new Font("Segoe UI", 8.5F, FontStyle.Regular),
+            ForeColor = Color.FromArgb(113, 113, 122),
+            Location = new Point(152, 16),
+            Padding = new Padding(8, 3, 8, 3),
             Text = "Yeni kayıt modu"
         };
 
-        lblBlokAdi = CreateFieldLabel("Blok Adı *", new Point(16, 46));
-        txtBlokAdi = CreateTextBox(new Point(16, 66), new Size(260, 28), 30, "Örn: A Blok");
+        lblBlokAdi = CreateFieldLabel("Blok Adı *", new Point(24, 52));
+        lblBlokAdi.Name = "lblBlokAdi";
+        txtBlokAdi = CreateTextBox(new Point(24, 72), new Size(240, 36), 30, "Örn: A Blok");
+        txtBlokAdi.Name = "txtBlokAdi";
 
-        lblBlokKapasite = CreateFieldLabel("Kapasite *", new Point(290, 46));
+        lblBlokKapasite = CreateFieldLabel("Kapasite *", new Point(280, 52));
+        lblBlokKapasite.Name = "lblBlokKapasite";
         nudBlokKapasite = new NumericUpDown
         {
-            Location = new Point(290, 66),
-            Size = new Size(130, 28),
+            Name = "nudBlokKapasite",
+            Location = new Point(280, 76),
+            Size = new Size(128, 32),
             Minimum = 1,
             Maximum = 10000,
             Value = 50,
-            Font = new Font("Segoe UI", 9.5F)
+            Font = new Font("Segoe UI", 10F, FontStyle.Regular),
+            ForeColor = Color.FromArgb(24, 24, 27),
+            BackColor = Color.White
         };
 
-        lblBlokKonum = CreateFieldLabel("Konum / Açıklama", new Point(16, 100));
-        txtBlokKonum = CreateTextBox(new Point(16, 120), new Size(404, 28), 100, "Örn: Kuzey Girişi, Kapalı Alan");
+        lblBlokKonum = CreateFieldLabel("Konum / Açıklama", new Point(24, 116));
+        lblBlokKonum.Name = "lblBlokKonum";
+        txtBlokKonum = CreateTextBox(new Point(24, 136), new Size(384, 36), 100, "Örn: Kuzey Girişi, Kapalı Alan");
+        txtBlokKonum.Name = "txtBlokKonum";
 
-        btnBlokEkle = CreateActionButton("Ekle", Color.FromArgb(5, 150, 105), new Point(16, 158), new Size(80, 32));
-        btnBlokGuncelle = CreateActionButton("Güncelle", Color.FromArgb(37, 99, 235), new Point(102, 158), new Size(92, 32));
-        btnBlokSil = CreateActionButton("Sil", Color.FromArgb(220, 38, 38), new Point(200, 158), new Size(68, 32));
-        btnBlokTemizle = CreateActionButton("Temizle", Color.FromArgb(100, 116, 139), new Point(274, 158), new Size(78, 32));
-        btnBlokYenile = CreateActionButton("Yenile", Color.FromArgb(71, 85, 105), new Point(358, 158), new Size(74, 32));
+        btnBlokEkle = CreatePrimaryButton("Ekle", new Point(24, 184), new Size(68, 34));
+        btnBlokEkle.Name = "btnBlokEkle";
+
+        btnBlokGuncelle = CreateSecondaryButton("Güncelle", new Point(100, 184), new Size(88, 34));
+        btnBlokGuncelle.Name = "btnBlokGuncelle";
+
+        btnBlokSil = CreateDangerButton("Sil", new Point(196, 184), new Size(60, 34));
+        btnBlokSil.Name = "btnBlokSil";
+
+        btnBlokTemizle = CreateSecondaryButton("Temizle", new Point(264, 184), new Size(80, 34));
+        btnBlokTemizle.Name = "btnBlokTemizle";
+
+        btnBlokYenile = CreateSecondaryButton("Yenile", new Point(352, 184), new Size(72, 34));
+        btnBlokYenile.Name = "btnBlokYenile";
 
         btnBlokEkle.Click += BtnBlokEkle_Click;
         btnBlokGuncelle.Click += BtnBlokGuncelle_Click;
@@ -312,61 +474,90 @@ partial class YoneticiForm
         });
 
         pnlBlokGrid = CreateGridCardPanel();
-        pnlBlokGrid.MinimumSize = new Size(0, 230);
+        pnlBlokGrid.Name = "pnlBlokGrid";
+        pnlBlokGrid.MinimumSize = new Size(0, 224);
+
         dgvBloklar = CreateStyledGrid();
-        dgvBloklar.MinimumSize = new Size(0, 200);
+        dgvBloklar.Name = "dgvBloklar";
+        dgvBloklar.MinimumSize = new Size(0, 192);
         dgvBloklar.SelectionChanged += DgvBloklar_SelectionChanged;
         pnlBlokGrid.Controls.Add(dgvBloklar);
 
-        var pnlBlokSpacer = new Panel { Dock = DockStyle.Top, Height = 10, BackColor = Color.Transparent };
+        var pnlBlokSpacer = new Panel { Dock = DockStyle.Top, Height = 16, BackColor = Color.Transparent };
         splitBlokPark.Panel1.Controls.Add(pnlBlokGrid);
         splitBlokPark.Panel1.Controls.Add(pnlBlokSpacer);
         splitBlokPark.Panel1.Controls.Add(pnlBlokForm);
 
         // Sağ: Park Yeri Formu
-        pnlParkForm = CreateCardPanel(DockStyle.Top, 204);
-        lblParkFormBaslik = CreateSectionTitle("Park Yerleri — Blok Seçin", new Point(16, 12));
+        pnlParkForm = CreateCardPanel(DockStyle.Top, 236);
+        pnlParkForm.Name = "pnlParkForm";
 
-        lblYerNo = CreateFieldLabel("Yer No *", new Point(16, 46));
-        txtYerNo = CreateTextBox(new Point(16, 66), new Size(195, 28), 15, "Örn: A-01");
+        lblParkFormBaslik = CreateSectionTitle("Park Yerleri — Blok Seçin", new Point(24, 16));
+        lblParkFormBaslik.Name = "lblParkFormBaslik";
 
-        lblKatNo = CreateFieldLabel("Kat No *", new Point(225, 46));
+        lblYerNo = CreateFieldLabel("Yer No *", new Point(24, 52));
+        lblYerNo.Name = "lblYerNo";
+        txtYerNo = CreateTextBox(new Point(24, 72), new Size(184, 36), 15, "Örn: A-01");
+        txtYerNo.Name = "txtYerNo";
+
+        lblKatNo = CreateFieldLabel("Kat No *", new Point(224, 52));
+        lblKatNo.Name = "lblKatNo";
         nudKatNo = new NumericUpDown
         {
-            Location = new Point(225, 66),
-            Size = new Size(135, 28),
+            Name = "nudKatNo",
+            Location = new Point(224, 76),
+            Size = new Size(128, 32),
             Minimum = -10,
             Maximum = 30,
             Value = 0,
-            Font = new Font("Segoe UI", 9.5F)
+            Font = new Font("Segoe UI", 10F, FontStyle.Regular),
+            ForeColor = Color.FromArgb(24, 24, 27),
+            BackColor = Color.White
         };
 
-        lblYerTipi = CreateFieldLabel("Yer Tipi *", new Point(16, 100));
+        lblYerTipi = CreateFieldLabel("Yer Tipi *", new Point(24, 116));
+        lblYerTipi.Name = "lblYerTipi";
         cmbYerTipi = new ComboBox
         {
-            Location = new Point(16, 120),
-            Size = new Size(195, 28),
+            Name = "cmbYerTipi",
+            Location = new Point(24, 140),
+            Size = new Size(184, 32),
             DropDownStyle = ComboBoxStyle.DropDownList,
-            Font = new Font("Segoe UI", 9.5F)
+            FlatStyle = FlatStyle.Flat,
+            Font = new Font("Segoe UI", 10F, FontStyle.Regular),
+            ForeColor = Color.FromArgb(24, 24, 27),
+            BackColor = Color.White
         };
         cmbYerTipi.Items.AddRange(new object[] { "Standart", "Engelli", "Elektrikli" });
         cmbYerTipi.SelectedIndex = 0;
 
-        lblParkDurum = CreateFieldLabel("Durum (Bos / Bakimda)", new Point(225, 100));
+        lblParkDurum = CreateFieldLabel("Durum (Bos / Bakimda)", new Point(224, 116));
+        lblParkDurum.Name = "lblParkDurum";
         cmbParkDurum = new ComboBox
         {
-            Location = new Point(225, 120),
-            Size = new Size(170, 28),
+            Name = "cmbParkDurum",
+            Location = new Point(224, 140),
+            Size = new Size(168, 32),
             DropDownStyle = ComboBoxStyle.DropDownList,
-            Font = new Font("Segoe UI", 9.5F)
+            FlatStyle = FlatStyle.Flat,
+            Font = new Font("Segoe UI", 10F, FontStyle.Regular),
+            ForeColor = Color.FromArgb(24, 24, 27),
+            BackColor = Color.White
         };
         cmbParkDurum.Items.AddRange(new object[] { "Bos", "Bakimda" });
         cmbParkDurum.SelectedIndex = 0;
 
-        btnParkEkle = CreateActionButton("Park Yeri Ekle", Color.FromArgb(5, 150, 105), new Point(16, 158), new Size(116, 32));
-        btnParkGuncelle = CreateActionButton("Durum Güncelle", Color.FromArgb(37, 99, 235), new Point(138, 158), new Size(124, 32));
-        btnParkSil = CreateActionButton("Sil", Color.FromArgb(220, 38, 38), new Point(268, 158), new Size(68, 32));
-        btnParkTemizle = CreateActionButton("Temizle", Color.FromArgb(100, 116, 139), new Point(342, 158), new Size(80, 32));
+        btnParkEkle = CreatePrimaryButton("Park Yeri Ekle", new Point(24, 184), new Size(116, 34));
+        btnParkEkle.Name = "btnParkEkle";
+
+        btnParkGuncelle = CreateSecondaryButton("Durum Güncelle", new Point(148, 184), new Size(128, 34));
+        btnParkGuncelle.Name = "btnParkGuncelle";
+
+        btnParkSil = CreateDangerButton("Sil", new Point(284, 184), new Size(60, 34));
+        btnParkSil.Name = "btnParkSil";
+
+        btnParkTemizle = CreateSecondaryButton("Temizle", new Point(352, 184), new Size(80, 34));
+        btnParkTemizle.Name = "btnParkTemizle";
 
         btnParkEkle.Click += BtnParkEkle_Click;
         btnParkGuncelle.Click += BtnParkGuncelle_Click;
@@ -384,14 +575,17 @@ partial class YoneticiForm
         });
 
         pnlParkGrid = CreateGridCardPanel();
-        pnlParkGrid.MinimumSize = new Size(0, 230);
+        pnlParkGrid.Name = "pnlParkGrid";
+        pnlParkGrid.MinimumSize = new Size(0, 224);
+
         dgvParkYerleri = CreateStyledGrid();
-        dgvParkYerleri.MinimumSize = new Size(0, 200);
+        dgvParkYerleri.Name = "dgvParkYerleri";
+        dgvParkYerleri.MinimumSize = new Size(0, 192);
         dgvParkYerleri.SelectionChanged += DgvParkYerleri_SelectionChanged;
         dgvParkYerleri.CellFormatting += DgvParkYerleri_CellFormatting;
         pnlParkGrid.Controls.Add(dgvParkYerleri);
 
-        var pnlParkSpacer = new Panel { Dock = DockStyle.Top, Height = 10, BackColor = Color.Transparent };
+        var pnlParkSpacer = new Panel { Dock = DockStyle.Top, Height = 16, BackColor = Color.Transparent };
         splitBlokPark.Panel2.Controls.Add(pnlParkGrid);
         splitBlokPark.Panel2.Controls.Add(pnlParkSpacer);
         splitBlokPark.Panel2.Controls.Add(pnlParkForm);
@@ -403,81 +597,116 @@ partial class YoneticiForm
         // ============================================================
         tabPaketler = new TabPage("2. Abonelik Paketleri")
         {
+            Name = "tabPaketler",
             AutoScroll = true,
-            BackColor = Color.FromArgb(241, 245, 249),
-            Padding = new Padding(10),
-            Font = new Font("Segoe UI", 9.5F, FontStyle.Regular)
+            BackColor = Color.FromArgb(250, 250, 250),
+            Padding = new Padding(0),
+            Font = new Font("Segoe UI", 10F, FontStyle.Regular)
         };
 
-        pnlPaketForm = CreateCardPanel(DockStyle.Top, 212);
-        lblPaketFormBaslik = CreateSectionTitle("Abonelik Paketi Yönetimi", new Point(18, 12));
+        pnlPaketForm = CreateCardPanel(DockStyle.Top, 236);
+        pnlPaketForm.Name = "pnlPaketForm";
+
+        lblPaketFormBaslik = CreateSectionTitle("Abonelik Paketi Yönetimi", new Point(24, 16));
+        lblPaketFormBaslik.Name = "lblPaketFormBaslik";
+
         lblPaketSecimDurum = new Label
         {
+            Name = "lblPaketSecimDurum",
             AutoSize = true,
-            Font = new Font("Segoe UI", 8.5F, FontStyle.Italic),
-            ForeColor = Color.FromArgb(100, 116, 139),
-            Location = new Point(250, 16),
+            BackColor = Color.FromArgb(244, 244, 245),
+            Font = new Font("Segoe UI", 8.5F, FontStyle.Regular),
+            ForeColor = Color.FromArgb(113, 113, 122),
+            Location = new Point(248, 16),
+            Padding = new Padding(8, 3, 8, 3),
             Text = "Yeni paket ekleme modu"
         };
 
-        lblPaketAdi = CreateFieldLabel("Paket Adı *", new Point(18, 46));
-        txtPaketAdi = CreateTextBox(new Point(18, 66), new Size(255, 28), 50, "Örn: Aylık Standart Paket");
+        lblPaketAdi = CreateFieldLabel("Paket Adı *", new Point(24, 52));
+        lblPaketAdi.Name = "lblPaketAdi";
+        txtPaketAdi = CreateTextBox(new Point(24, 72), new Size(256, 36), 50, "Örn: Aylık Standart Paket");
+        txtPaketAdi.Name = "txtPaketAdi";
 
-        lblSureTipi = CreateFieldLabel("Süre Tipi *", new Point(288, 46));
+        lblSureTipi = CreateFieldLabel("Süre Tipi *", new Point(296, 52));
+        lblSureTipi.Name = "lblSureTipi";
         cmbSureTipi = new ComboBox
         {
-            Location = new Point(288, 66),
-            Size = new Size(140, 28),
+            Name = "cmbSureTipi",
+            Location = new Point(296, 76),
+            Size = new Size(128, 32),
             DropDownStyle = ComboBoxStyle.DropDownList,
-            Font = new Font("Segoe UI", 9.5F)
+            FlatStyle = FlatStyle.Flat,
+            Font = new Font("Segoe UI", 10F, FontStyle.Regular),
+            ForeColor = Color.FromArgb(24, 24, 27),
+            BackColor = Color.White
         };
         cmbSureTipi.Items.AddRange(new object[] { "Aylik", "Yillik" });
         cmbSureTipi.SelectedIndex = 0;
         cmbSureTipi.SelectedIndexChanged += CmbSureTipi_SelectedIndexChanged;
 
-        lblSureAy = CreateFieldLabel("Süre (Ay) *", new Point(444, 46));
+        lblSureAy = CreateFieldLabel("Süre (Ay) *", new Point(440, 52));
+        lblSureAy.Name = "lblSureAy";
         nudSureAy = new NumericUpDown
         {
-            Location = new Point(444, 66),
-            Size = new Size(108, 28),
+            Name = "nudSureAy",
+            Location = new Point(440, 76),
+            Size = new Size(104, 32),
             Minimum = 1,
             Maximum = 120,
             Value = 1,
-            Font = new Font("Segoe UI", 9.5F)
+            Font = new Font("Segoe UI", 10F, FontStyle.Regular),
+            ForeColor = Color.FromArgb(24, 24, 27),
+            BackColor = Color.White
         };
 
-        lblPaketUcret = CreateFieldLabel("Ücret (₺) *", new Point(568, 46));
+        lblPaketUcret = CreateFieldLabel("Ücret (₺) *", new Point(560, 52));
+        lblPaketUcret.Name = "lblPaketUcret";
         nudPaketUcret = new NumericUpDown
         {
-            Location = new Point(568, 66),
-            Size = new Size(145, 28),
+            Name = "nudPaketUcret",
+            Location = new Point(560, 76),
+            Size = new Size(144, 32),
             DecimalPlaces = 2,
             Minimum = 0,
             Maximum = 9999999.99m,
             Increment = 50,
             Value = 1000,
-            Font = new Font("Segoe UI", 9.5F)
+            Font = new Font("Segoe UI", 10F, FontStyle.Regular),
+            ForeColor = Color.FromArgb(24, 24, 27),
+            BackColor = Color.White
         };
 
         chkPaketAktif = new CheckBox
         {
+            Name = "chkPaketAktif",
             AutoSize = true,
             Checked = true,
             Cursor = Cursors.Hand,
-            Font = new Font("Segoe UI Semibold", 9.5F, FontStyle.Bold),
-            ForeColor = Color.FromArgb(15, 23, 42),
-            Location = new Point(734, 69),
+            Font = new Font("Segoe UI Semibold", 10F, FontStyle.Regular),
+            ForeColor = Color.FromArgb(24, 24, 27),
+            Location = new Point(720, 80),
             Text = "Aktif Paket"
         };
 
-        lblPaketAciklama = CreateFieldLabel("Açıklama", new Point(18, 102));
-        txtPaketAciklama = CreateTextBox(new Point(18, 122), new Size(810, 28), 500, "Paket avantajları ve kapsam bilgisi...");
+        lblPaketAciklama = CreateFieldLabel("Açıklama", new Point(24, 116));
+        lblPaketAciklama.Name = "lblPaketAciklama";
+        txtPaketAciklama = CreateTextBox(new Point(24, 136), new Size(808, 36), 500, "Paket avantajları ve kapsam bilgisi...");
+        txtPaketAciklama.Name = "txtPaketAciklama";
 
-        btnPaketEkle = CreateActionButton("Paket Ekle", Color.FromArgb(5, 150, 105), new Point(18, 164), new Size(110, 34));
-        btnPaketGuncelle = CreateActionButton("Güncelle", Color.FromArgb(37, 99, 235), new Point(136, 164), new Size(104, 34));
-        btnPaketSil = CreateActionButton("Sil", Color.FromArgb(220, 38, 38), new Point(248, 164), new Size(82, 34));
-        btnPaketTemizle = CreateActionButton("Temizle", Color.FromArgb(100, 116, 139), new Point(338, 164), new Size(92, 34));
-        btnPaketYenile = CreateActionButton("Yenile", Color.FromArgb(71, 85, 105), new Point(438, 164), new Size(92, 34));
+        btnPaketEkle = CreatePrimaryButton("Paket Ekle", new Point(24, 184), new Size(100, 34));
+        btnPaketEkle.Name = "btnPaketEkle";
+
+        btnPaketGuncelle = CreateSecondaryButton("Güncelle", new Point(132, 184), new Size(88, 34));
+        btnPaketGuncelle.Name = "btnPaketGuncelle";
+
+        btnPaketSil = CreateDangerButton("Sil", new Point(228, 184), new Size(60, 34));
+        btnPaketSil.Name = "btnPaketSil";
+
+        btnPaketTemizle = CreateSecondaryButton("Temizle", new Point(296, 184), new Size(80, 34));
+        btnPaketTemizle.Name = "btnPaketTemizle";
+
+        btnPaketYenile = CreateSecondaryButton("Yenile", new Point(384, 184), new Size(72, 34));
+        btnPaketYenile.Name = "btnPaketYenile";
 
         btnPaketEkle.Click += BtnPaketEkle_Click;
         btnPaketGuncelle.Click += BtnPaketGuncelle_Click;
@@ -498,13 +727,16 @@ partial class YoneticiForm
         });
 
         pnlPaketGrid = CreateGridCardPanel();
+        pnlPaketGrid.Name = "pnlPaketGrid";
         pnlPaketGrid.MinimumSize = new Size(0, 240);
+
         dgvPaketler = CreateStyledGrid();
-        dgvPaketler.MinimumSize = new Size(0, 210);
+        dgvPaketler.Name = "dgvPaketler";
+        dgvPaketler.MinimumSize = new Size(0, 208);
         dgvPaketler.SelectionChanged += DgvPaketler_SelectionChanged;
         pnlPaketGrid.Controls.Add(dgvPaketler);
 
-        var pnlPaketSpacer = new Panel { Dock = DockStyle.Top, Height = 10, BackColor = Color.Transparent };
+        var pnlPaketSpacer = new Panel { Dock = DockStyle.Top, Height = 16, BackColor = Color.Transparent };
         tabPaketler.Controls.Add(pnlPaketGrid);
         tabPaketler.Controls.Add(pnlPaketSpacer);
         tabPaketler.Controls.Add(pnlPaketForm);
@@ -514,37 +746,67 @@ partial class YoneticiForm
         // ============================================================
         tabBasvurular = new TabPage("3. Başvuru Onayı")
         {
+            Name = "tabBasvurular",
             AutoScroll = true,
-            BackColor = Color.FromArgb(241, 245, 249),
-            Padding = new Padding(10),
-            Font = new Font("Segoe UI", 9.5F, FontStyle.Regular)
+            BackColor = Color.FromArgb(250, 250, 250),
+            Padding = new Padding(0),
+            Font = new Font("Segoe UI", 10F, FontStyle.Regular)
         };
 
-        pnlBasvuruIslem = CreateCardPanel(DockStyle.Top, 156);
-        lblBasvuruBaslik = CreateSectionTitle("Bekleyen Abonelik Başvuruları", new Point(18, 12));
+        pnlBasvuruIslem = CreateCardPanel(DockStyle.Top, 184);
+        pnlBasvuruIslem.Name = "pnlBasvuruIslem";
+        pnlBasvuruIslem.Width = 896;
+
+        lblBasvuruBaslik = CreateSectionTitle("Bekleyen Abonelik Başvuruları", new Point(24, 16));
+        lblBasvuruBaslik.Name = "lblBasvuruBaslik";
+
         lblBasvuruNot = new Label
         {
+            Name = "lblBasvuruNot",
             AutoSize = true,
-            Font = new Font("Segoe UI", 8.8F, FontStyle.Regular),
-            ForeColor = Color.FromArgb(100, 116, 139),
-            Location = new Point(18, 38),
+            Font = new Font("Segoe UI", 8.5F, FontStyle.Regular),
+            ForeColor = Color.FromArgb(113, 113, 122),
+            Location = new Point(24, 44),
             Text = "Onaylanan başvurular veritabanı trigger'ı (trg_basvuru_onay) tarafından otomatik olarak Abonelik oluşturur ve uygun park yerini Rezerve yapar."
         };
 
         lblSeciliBasvuru = new Label
         {
-            AutoSize = true,
-            Font = new Font("Segoe UI Semibold", 9.5F, FontStyle.Bold),
-            ForeColor = Color.FromArgb(15, 23, 42),
-            Location = new Point(18, 66),
-            Text = "Seçili Başvuru: Listeden bir başvuru seçin"
+            Name = "lblSeciliBasvuru",
+            AutoSize = false,
+            Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
+            BackColor = Color.FromArgb(244, 244, 245),
+            Font = new Font("Segoe UI Semibold", 9.5F, FontStyle.Regular),
+            ForeColor = Color.FromArgb(24, 24, 27),
+            Location = new Point(24, 72),
+            Padding = new Padding(12, 0, 12, 0),
+            Size = new Size(848, 36),
+            Text = "Seçili Başvuru: Listeden bir başvuru seçin",
+            TextAlign = ContentAlignment.MiddleLeft
+        };
+        lblSeciliBasvuru.Paint += (s, e) =>
+        {
+            if (s is Label lbl)
+            {
+                using var pen = new Pen(Color.FromArgb(228, 228, 231), 1);
+                e.Graphics.DrawRectangle(pen, 0, 0, lbl.Width - 1, lbl.Height - 1);
+            }
         };
 
-        btnBasvuruOnayla = CreateActionButton("Başvuruyu Onayla", Color.FromArgb(5, 150, 105), new Point(18, 102), new Size(156, 36));
-        lblRedNedeni = CreateFieldLabel("Red Nedeni:", new Point(192, 110));
-        txtRedNedeni = CreateTextBox(new Point(278, 106), new Size(410, 28), 300, "Reddetmek için açıklama girin...");
-        btnBasvuruReddet = CreateActionButton("Reddet", Color.FromArgb(220, 38, 38), new Point(700, 102), new Size(110, 36));
-        btnBasvuruYenile = CreateActionButton("Listeyi Yenile", Color.FromArgb(71, 85, 105), new Point(822, 102), new Size(124, 36));
+        btnBasvuruOnayla = CreatePrimaryButton("Başvuruyu Onayla", new Point(24, 124), new Size(144, 34));
+        btnBasvuruOnayla.Name = "btnBasvuruOnayla";
+
+        lblRedNedeni = CreateFieldLabel("Red Nedeni:", new Point(184, 133));
+        lblRedNedeni.Name = "lblRedNedeni";
+
+        txtRedNedeni = CreateTextBox(new Point(264, 123), new Size(360, 36), 300, "Reddetmek için açıklama girin...");
+        txtRedNedeni.Name = "txtRedNedeni";
+
+        btnBasvuruReddet = CreateDangerButton("Reddet", new Point(636, 124), new Size(80, 34));
+        btnBasvuruReddet.Name = "btnBasvuruReddet";
+
+        btnBasvuruYenile = CreateSecondaryButton("Listeyi Yenile", new Point(724, 124), new Size(116, 34));
+        btnBasvuruYenile.Name = "btnBasvuruYenile";
 
         btnBasvuruOnayla.Click += BtnBasvuruOnayla_Click;
         btnBasvuruReddet.Click += BtnBasvuruReddet_Click;
@@ -557,13 +819,17 @@ partial class YoneticiForm
         });
 
         pnlBasvuruGrid = CreateGridCardPanel();
+        pnlBasvuruGrid.Name = "pnlBasvuruGrid";
         pnlBasvuruGrid.MinimumSize = new Size(0, 240);
+
         dgvBasvurular = CreateStyledGrid();
-        dgvBasvurular.MinimumSize = new Size(0, 210);
+        dgvBasvurular.Name = "dgvBasvurular";
+        dgvBasvurular.MinimumSize = new Size(0, 208);
         dgvBasvurular.SelectionChanged += DgvBasvurular_SelectionChanged;
+        dgvBasvurular.CellFormatting += DgvBasvurular_CellFormatting;
         pnlBasvuruGrid.Controls.Add(dgvBasvurular);
 
-        var pnlBasvuruSpacer = new Panel { Dock = DockStyle.Top, Height = 10, BackColor = Color.Transparent };
+        var pnlBasvuruSpacer = new Panel { Dock = DockStyle.Top, Height = 16, BackColor = Color.Transparent };
         tabBasvurular.Controls.Add(pnlBasvuruGrid);
         tabBasvurular.Controls.Add(pnlBasvuruSpacer);
         tabBasvurular.Controls.Add(pnlBasvuruIslem);
@@ -573,64 +839,85 @@ partial class YoneticiForm
         // ============================================================
         tabGirisCikis = new TabPage("4. Araç Giriş-Çıkış")
         {
+            Name = "tabGirisCikis",
             AutoScroll = true,
-            BackColor = Color.FromArgb(241, 245, 249),
-            Padding = new Padding(10),
-            Font = new Font("Segoe UI", 9.5F, FontStyle.Regular)
+            BackColor = Color.FromArgb(250, 250, 250),
+            Padding = new Padding(0),
+            Font = new Font("Segoe UI", 10F, FontStyle.Regular)
         };
 
-        pnlGirisForm = CreateCardPanel(DockStyle.Top, 154);
-        lblGirisPanelBaslik = CreateSectionTitle("Araç Giriş İşlemi", new Point(16, 10));
+        pnlGirisForm = CreateCardPanel(DockStyle.Top, 188);
+        pnlGirisForm.Name = "pnlGirisForm";
+
+        lblGirisPanelBaslik = CreateSectionTitle("Araç Giriş İşlemi", new Point(24, 16));
+        lblGirisPanelBaslik.Name = "lblGirisPanelBaslik";
 
         rbKayitliArac = new RadioButton
         {
+            Name = "rbKayitliArac",
             AutoSize = true,
             Checked = true,
             Cursor = Cursors.Hand,
-            Font = new Font("Segoe UI Semibold", 9.5F, FontStyle.Bold),
-            ForeColor = Color.FromArgb(15, 23, 42),
-            Location = new Point(185, 11),
+            Font = new Font("Segoe UI Semibold", 10F, FontStyle.Regular),
+            ForeColor = Color.FromArgb(24, 24, 27),
+            Location = new Point(192, 18),
             Text = "Kayıtlı Araç"
         };
         rbKayitliArac.CheckedChanged += AracTipiDegisti;
 
         rbMisafirArac = new RadioButton
         {
+            Name = "rbMisafirArac",
             AutoSize = true,
             Cursor = Cursors.Hand,
-            Font = new Font("Segoe UI Semibold", 9.5F, FontStyle.Bold),
-            ForeColor = Color.FromArgb(15, 23, 42),
-            Location = new Point(305, 11),
+            Font = new Font("Segoe UI Semibold", 10F, FontStyle.Regular),
+            ForeColor = Color.FromArgb(24, 24, 27),
+            Location = new Point(320, 18),
             Text = "Misafir Araç"
         };
         rbMisafirArac.CheckedChanged += AracTipiDegisti;
 
-        lblKayitliArac = CreateFieldLabel("Kayıtlı Araç Seçimi", new Point(16, 40));
+        lblKayitliArac = CreateFieldLabel("Kayıtlı Araç Seçimi", new Point(24, 52));
+        lblKayitliArac.Name = "lblKayitliArac";
         cmbKayitliArac = new ComboBox
         {
-            Location = new Point(16, 58),
-            Size = new Size(430, 28),
+            Name = "cmbKayitliArac",
+            Location = new Point(24, 76),
+            Size = new Size(432, 32),
             DropDownStyle = ComboBoxStyle.DropDownList,
-            Font = new Font("Segoe UI", 9.5F)
+            FlatStyle = FlatStyle.Flat,
+            Font = new Font("Segoe UI", 10F, FontStyle.Regular),
+            ForeColor = Color.FromArgb(24, 24, 27),
+            BackColor = Color.White
         };
         cmbKayitliArac.SelectedIndexChanged += CmbKayitliArac_SelectedIndexChanged;
 
-        lblMisafirPlaka = CreateFieldLabel("Misafir Plaka", new Point(464, 40));
-        txtMisafirPlaka = CreateTextBox(new Point(464, 58), new Size(210, 28), 15, "Örn: 34ABC123");
+        lblMisafirPlaka = CreateFieldLabel("Misafir Plaka", new Point(472, 52));
+        lblMisafirPlaka.Name = "lblMisafirPlaka";
+        txtMisafirPlaka = CreateTextBox(new Point(472, 72), new Size(216, 36), 15, "Örn: 34ABC123");
+        txtMisafirPlaka.Name = "txtMisafirPlaka";
         txtMisafirPlaka.CharacterCasing = CharacterCasing.Upper;
         txtMisafirPlaka.Enabled = false;
 
-        lblUygunParkYeri = CreateFieldLabel("Uygun Park Yeri (Boş veya Seçili Aracın Aktif Abonelik Rezerve Yeri)", new Point(16, 92));
+        lblUygunParkYeri = CreateFieldLabel("Uygun Park Yeri (Boş veya Seçili Aracın Aktif Abonelik Rezerve Yeri)", new Point(24, 116));
+        lblUygunParkYeri.Name = "lblUygunParkYeri";
         cmbUygunParkYeri = new ComboBox
         {
-            Location = new Point(16, 110),
-            Size = new Size(540, 28),
+            Name = "cmbUygunParkYeri",
+            Location = new Point(24, 138),
+            Size = new Size(536, 32),
             DropDownStyle = ComboBoxStyle.DropDownList,
-            Font = new Font("Segoe UI", 9.5F)
+            FlatStyle = FlatStyle.Flat,
+            Font = new Font("Segoe UI", 10F, FontStyle.Regular),
+            ForeColor = Color.FromArgb(24, 24, 27),
+            BackColor = Color.White
         };
 
-        btnAracGiris = CreateActionButton("Araç Girişi Kaydet", Color.FromArgb(37, 99, 235), new Point(572, 108), new Size(166, 32));
-        btnGirisCikisYenile = CreateActionButton("Yenile", Color.FromArgb(71, 85, 105), new Point(748, 108), new Size(98, 32));
+        btnAracGiris = CreatePrimaryButton("Araç Girişi Kaydet", new Point(576, 136), new Size(148, 34));
+        btnAracGiris.Name = "btnAracGiris";
+
+        btnGirisCikisYenile = CreateSecondaryButton("Yenile", new Point(732, 136), new Size(76, 34));
+        btnGirisCikisYenile.Name = "btnGirisCikisYenile";
 
         btnAracGiris.Click += BtnAracGiris_Click;
         btnGirisCikisYenile.Click += BtnGirisCikisYenile_Click;
@@ -645,27 +932,35 @@ partial class YoneticiForm
         });
 
         pnlAktifAraclar = CreateGridCardPanel();
-        pnlAktifAraclar.MinimumSize = new Size(0, 276);
+        pnlAktifAraclar.Name = "pnlAktifAraclar";
+        pnlAktifAraclar.MinimumSize = new Size(0, 272);
 
         pnlAktifAracBar = new Panel
         {
+            Name = "pnlAktifAracBar",
             Dock = DockStyle.Top,
             Height = 42,
             BackColor = Color.White,
-            Padding = new Padding(0, 0, 0, 6)
+            Padding = new Padding(0, 0, 0, 8)
         };
 
-        lblAktifAracBaslik = CreateSectionTitle("İçerideki Aktif Araçlar", new Point(2, 8));
+        lblAktifAracBaslik = CreateSectionTitle("İçerideki Aktif Araçlar", new Point(0, 5));
+        lblAktifAracBaslik.Name = "lblAktifAracBaslik";
+
         lblAktifAracSayisi = new Label
         {
+            Name = "lblAktifAracSayisi",
             AutoSize = true,
-            Font = new Font("Segoe UI", 9.5F, FontStyle.Regular),
-            ForeColor = Color.FromArgb(100, 116, 139),
-            Location = new Point(208, 11),
-            Text = "(0 araç)"
+            BackColor = Color.FromArgb(244, 244, 245),
+            Font = new Font("Segoe UI", 8.5F, FontStyle.Regular),
+            ForeColor = Color.FromArgb(113, 113, 122),
+            Location = new Point(208, 6),
+            Padding = new Padding(8, 3, 8, 3),
+            Text = "(0 aktif araç)"
         };
 
-        btnAracCikis = CreateActionButton("Seçili Aracın Çıkışını Yap", Color.FromArgb(15, 118, 110), new Point(0, 2), new Size(220, 32));
+        btnAracCikis = CreatePrimaryButton("Seçili Aracın Çıkışını Yap", new Point(0, 0), new Size(196, 34));
+        btnAracCikis.Name = "btnAracCikis";
         btnAracCikis.Dock = DockStyle.Right;
         btnAracCikis.Click += BtnAracCikis_Click;
 
@@ -674,12 +969,13 @@ partial class YoneticiForm
         pnlAktifAracBar.Controls.Add(btnAracCikis);
 
         dgvAktifAraclar = CreateStyledGrid();
-        dgvAktifAraclar.MinimumSize = new Size(0, 210);
+        dgvAktifAraclar.Name = "dgvAktifAraclar";
+        dgvAktifAraclar.MinimumSize = new Size(0, 208);
 
         pnlAktifAraclar.Controls.Add(dgvAktifAraclar);
         pnlAktifAraclar.Controls.Add(pnlAktifAracBar);
 
-        var pnlGirisCikisSpacer = new Panel { Dock = DockStyle.Top, Height = 8, BackColor = Color.Transparent };
+        var pnlGirisCikisSpacer = new Panel { Dock = DockStyle.Top, Height = 16, BackColor = Color.Transparent };
         tabGirisCikis.Controls.Add(pnlAktifAraclar);
         tabGirisCikis.Controls.Add(pnlGirisCikisSpacer);
         tabGirisCikis.Controls.Add(pnlGirisForm);
@@ -689,26 +985,37 @@ partial class YoneticiForm
         // ============================================================
         tabRaporlar = new TabPage("5. Raporlar ve Bakım")
         {
+            Name = "tabRaporlar",
             AutoScroll = true,
-            BackColor = Color.FromArgb(241, 245, 249),
-            Padding = new Padding(10),
-            Font = new Font("Segoe UI", 9.5F, FontStyle.Regular)
+            BackColor = Color.FromArgb(250, 250, 250),
+            Padding = new Padding(0),
+            Font = new Font("Segoe UI", 10F, FontStyle.Regular)
         };
 
-        pnlRaporButonlar = CreateCardPanel(DockStyle.Top, 126);
-        lblRaporPanelBaslik = CreateSectionTitle("Raporlar ve Bakım İşlemleri", new Point(18, 12));
+        pnlRaporButonlar = CreateCardPanel(DockStyle.Top, 140);
+        pnlRaporButonlar.Name = "pnlRaporButonlar";
+
+        lblRaporPanelBaslik = CreateSectionTitle("Raporlar ve Bakım İşlemleri", new Point(24, 16));
+        lblRaporPanelBaslik.Name = "lblRaporPanelBaslik";
+
         lblRaporPanelAciklama = new Label
         {
+            Name = "lblRaporPanelAciklama",
             AutoSize = true,
-            Font = new Font("Segoe UI", 9F, FontStyle.Regular),
-            ForeColor = Color.FromArgb(100, 116, 139),
-            Location = new Point(18, 38),
+            Font = new Font("Segoe UI", 8.5F, FontStyle.Regular),
+            ForeColor = Color.FromArgb(113, 113, 122),
+            Location = new Point(24, 44),
             Text = "PostgreSQL rapor fonksiyonlarını görüntüleyebilir veya süresi dolan abonelikleri bakım prosedürü ile güncelleyebilirsiniz."
         };
 
-        btnBlokDolulukRaporu = CreateActionButton("Blok Doluluk Raporu", Color.FromArgb(37, 99, 235), new Point(18, 72), new Size(210, 38));
-        btnAbonelikDagilimRaporu = CreateActionButton("Abonelik Dağılım Raporu", Color.FromArgb(79, 70, 229), new Point(242, 72), new Size(225, 38));
-        btnSuresiDolanGuncelle = CreateActionButton("Süresi Dolan Abonelikleri Güncelle", Color.FromArgb(217, 119, 6), new Point(481, 72), new Size(275, 38));
+        btnBlokDolulukRaporu = CreatePrimaryButton("Blok Doluluk Raporu", new Point(24, 80), new Size(164, 34));
+        btnBlokDolulukRaporu.Name = "btnBlokDolulukRaporu";
+
+        btnAbonelikDagilimRaporu = CreateSecondaryButton("Abonelik Dağılım Raporu", new Point(196, 80), new Size(188, 34));
+        btnAbonelikDagilimRaporu.Name = "btnAbonelikDagilimRaporu";
+
+        btnSuresiDolanGuncelle = CreateSecondaryButton("Süresi Dolan Abonelikleri Güncelle", new Point(392, 80), new Size(244, 34));
+        btnSuresiDolanGuncelle.Name = "btnSuresiDolanGuncelle";
 
         btnBlokDolulukRaporu.Click += BtnBlokDolulukRaporu_Click;
         btnAbonelikDagilimRaporu.Click += BtnAbonelikDagilimRaporu_Click;
@@ -721,23 +1028,30 @@ partial class YoneticiForm
         });
 
         pnlRaporGrid = CreateGridCardPanel();
-        pnlRaporGrid.MinimumSize = new Size(0, 260);
+        pnlRaporGrid.Name = "pnlRaporGrid";
+        pnlRaporGrid.MinimumSize = new Size(0, 256);
+
         lblRaporSonucBaslik = new Label
         {
+            Name = "lblRaporSonucBaslik",
             Dock = DockStyle.Top,
-            Height = 36,
-            Font = new Font("Segoe UI Semibold", 10.5F, FontStyle.Bold),
-            ForeColor = Color.FromArgb(15, 23, 42),
+            Height = 40,
+            Font = new Font("Segoe UI Semibold", 11.5F, FontStyle.Regular),
+            ForeColor = Color.FromArgb(24, 24, 27),
+            Padding = new Padding(0, 0, 0, 8),
             Text = "Rapor görüntülemek için yukarıdaki butonlardan birini seçin.",
             TextAlign = ContentAlignment.MiddleLeft
         };
+
         dgvRapor = CreateStyledGrid();
+        dgvRapor.Name = "dgvRapor";
         dgvRapor.MinimumSize = new Size(0, 200);
+        dgvRapor.CellFormatting += DgvRapor_CellFormatting;
 
         pnlRaporGrid.Controls.Add(dgvRapor);
         pnlRaporGrid.Controls.Add(lblRaporSonucBaslik);
 
-        var pnlRaporSpacer = new Panel { Dock = DockStyle.Top, Height = 10, BackColor = Color.Transparent };
+        var pnlRaporSpacer = new Panel { Dock = DockStyle.Top, Height = 16, BackColor = Color.Transparent };
         tabRaporlar.Controls.Add(pnlRaporGrid);
         tabRaporlar.Controls.Add(pnlRaporSpacer);
         tabRaporlar.Controls.Add(pnlRaporButonlar);
@@ -752,52 +1066,55 @@ partial class YoneticiForm
         pnlBody.Controls.Add(tabMain);
 
         // ============================================================
-        // ALT AÇILIR-KAPANIR SALT OKUNUR SQL GÜNLÜĞÜ PANELİ (AÇIK TEMA)
+        // ALT AÇILIR-KAPANIR SALT OKUNUR SQL GÜNLÜĞÜ PANELİ (NÖTR ZINC)
         // ============================================================
         splSqlPanel = new Splitter
         {
+            Name = "splSqlPanel",
             Dock = DockStyle.Bottom,
-            Height = 6,
-            BackColor = Color.FromArgb(203, 213, 225),
+            Height = 8,
+            BackColor = Color.FromArgb(228, 228, 231),
             Cursor = Cursors.HSplit,
-            MinSize = 100,
+            MinSize = 104,
             MinExtra = 320,
             Visible = false
         };
-        splSqlPanel.MouseEnter += (_, _) => splSqlPanel.BackColor = Color.FromArgb(148, 163, 184);
-        splSqlPanel.MouseLeave += (_, _) => splSqlPanel.BackColor = Color.FromArgb(203, 213, 225);
+        splSqlPanel.MouseEnter += (_, _) => splSqlPanel.BackColor = Color.FromArgb(212, 212, 216);
+        splSqlPanel.MouseLeave += (_, _) => splSqlPanel.BackColor = Color.FromArgb(228, 228, 231);
         splSqlPanel.Paint += (s, e) =>
         {
             if (s is Splitter sp)
             {
-                int gripWidth = 36;
+                int gripWidth = 40;
                 int x1 = (sp.Width - gripWidth) / 2;
                 int y = sp.Height / 2;
-                using var pen = new Pen(Color.FromArgb(100, 116, 139), 1.5F);
+                using var pen = new Pen(Color.FromArgb(113, 113, 122), 1.5F);
                 e.Graphics.DrawLine(pen, x1, y, x1 + gripWidth, y);
             }
         };
 
         pnlSqlContainer = new Panel
         {
+            Name = "pnlSqlContainer",
             Dock = DockStyle.Bottom,
-            Height = 160,
+            Height = 168,
             Visible = false,
-            BackColor = Color.FromArgb(248, 250, 252)
+            BackColor = Color.FromArgb(250, 250, 250)
         };
 
         pnlSqlHeader = new Panel
         {
+            Name = "pnlSqlHeader",
             Dock = DockStyle.Top,
-            Height = 36,
-            BackColor = Color.FromArgb(226, 232, 240),
-            Padding = new Padding(12, 5, 10, 5)
+            Height = 40,
+            BackColor = Color.FromArgb(244, 244, 245),
+            Padding = new Padding(24, 6, 24, 6)
         };
         pnlSqlHeader.Paint += (s, e) =>
         {
             if (s is Panel p)
             {
-                using var pen = new Pen(Color.FromArgb(203, 213, 225), 1);
+                using var pen = new Pen(Color.FromArgb(228, 228, 231), 1);
                 e.Graphics.DrawLine(pen, 0, 0, p.Width, 0);
                 e.Graphics.DrawLine(pen, 0, p.Height - 1, p.Width, p.Height - 1);
             }
@@ -805,17 +1122,19 @@ partial class YoneticiForm
 
         lblSqlPanelBaslik = new Label
         {
+            Name = "lblSqlPanelBaslik",
             Dock = DockStyle.Left,
-            Width = 360,
-            Font = new Font("Segoe UI Semibold", 9F, FontStyle.Bold),
-            ForeColor = Color.FromArgb(15, 23, 42),
+            Width = 384,
+            Font = new Font("Segoe UI Semibold", 8.5F, FontStyle.Regular),
+            ForeColor = Color.FromArgb(24, 24, 27),
             Text = "Canlı SQL Günlüğü (Salt Okunur — Son 50 Sorgu)",
             TextAlign = ContentAlignment.MiddleLeft
         };
 
-        btnSqlTemizle = CreateActionButton("Temizle", Color.FromArgb(100, 116, 139), new Point(0, 0), new Size(84, 26));
+        btnSqlTemizle = CreateSecondaryButton("Temizle", new Point(0, 0), new Size(88, 28));
+        btnSqlTemizle.Name = "btnSqlTemizle";
         btnSqlTemizle.Dock = DockStyle.Right;
-        btnSqlTemizle.Font = new Font("Segoe UI Semibold", 8.5F, FontStyle.Bold);
+        btnSqlTemizle.Font = new Font("Segoe UI Semibold", 8.5F, FontStyle.Regular);
         btnSqlTemizle.Click += BtnSqlTemizle_Click;
 
         var pnlSqlBtnSpacer = new Panel
@@ -825,9 +1144,10 @@ partial class YoneticiForm
             BackColor = Color.Transparent
         };
 
-        btnSqlKopyala = CreateActionButton("Son Sorguyu Kopyala", Color.FromArgb(37, 99, 235), new Point(0, 0), new Size(154, 26));
+        btnSqlKopyala = CreatePrimaryButton("Son Sorguyu Kopyala", new Point(0, 0), new Size(160, 28));
+        btnSqlKopyala.Name = "btnSqlKopyala";
         btnSqlKopyala.Dock = DockStyle.Right;
-        btnSqlKopyala.Font = new Font("Segoe UI Semibold", 8.5F, FontStyle.Bold);
+        btnSqlKopyala.Font = new Font("Segoe UI Semibold", 8.5F, FontStyle.Regular);
         btnSqlKopyala.Click += BtnSqlKopyala_Click;
 
         pnlSqlHeader.Controls.Add(lblSqlPanelBaslik);
@@ -837,18 +1157,20 @@ partial class YoneticiForm
 
         pnlSqlLogHost = new Panel
         {
+            Name = "pnlSqlLogHost",
             Dock = DockStyle.Fill,
-            BackColor = Color.FromArgb(248, 250, 252),
-            Padding = new Padding(10, 8, 10, 8)
+            BackColor = Color.FromArgb(250, 250, 250),
+            Padding = new Padding(24, 8, 24, 8)
         };
 
         rtbSqlLog = new RichTextBox
         {
+            Name = "rtbSqlLog",
             Dock = DockStyle.Fill,
             ReadOnly = true,
-            BackColor = Color.FromArgb(248, 250, 252),
-            ForeColor = Color.FromArgb(30, 41, 59),
-            Font = new Font("Consolas", 9.2F, FontStyle.Regular),
+            BackColor = Color.FromArgb(250, 250, 250),
+            ForeColor = Color.FromArgb(24, 24, 27),
+            Font = new Font("Consolas", 9.5F, FontStyle.Regular),
             BorderStyle = BorderStyle.None,
             ScrollBars = RichTextBoxScrollBars.Both,
             WordWrap = false,
@@ -863,58 +1185,50 @@ partial class YoneticiForm
 
         pnlSqlToggleBar = new Panel
         {
+            Name = "pnlSqlToggleBar",
             Dock = DockStyle.Bottom,
-            Height = 34,
-            BackColor = Color.FromArgb(241, 245, 249),
-            Padding = new Padding(14, 4, 14, 4)
+            Height = 40,
+            BackColor = Color.White,
+            Padding = new Padding(24, 6, 24, 6)
         };
         pnlSqlToggleBar.Paint += (s, e) =>
         {
             if (s is Panel p)
             {
-                using var pen = new Pen(Color.FromArgb(203, 213, 225), 1);
+                using var pen = new Pen(Color.FromArgb(228, 228, 231), 1);
                 e.Graphics.DrawLine(pen, 0, 0, p.Width, 0);
             }
         };
 
-        btnSqlToggle = new Button
-        {
-            Text = "▲  SQL Göster",
-            BackColor = Color.White,
-            ForeColor = Color.FromArgb(15, 23, 42),
-            FlatStyle = FlatStyle.Flat,
-            Font = new Font("Segoe UI Semibold", 8.5F, FontStyle.Bold),
-            Location = new Point(14, 4),
-            Size = new Size(124, 26),
-            Cursor = Cursors.Hand,
-            UseVisualStyleBackColor = false
-        };
-        btnSqlToggle.FlatAppearance.BorderSize = 1;
-        btnSqlToggle.FlatAppearance.BorderColor = Color.FromArgb(203, 213, 225);
-        btnSqlToggle.FlatAppearance.MouseOverBackColor = Color.FromArgb(226, 232, 240);
+        btnSqlToggle = CreateSecondaryButton("▲  SQL Göster", new Point(24, 6), new Size(128, 28));
+        btnSqlToggle.Name = "btnSqlToggle";
+        btnSqlToggle.Font = new Font("Segoe UI Semibold", 8.5F, FontStyle.Regular);
         btnSqlToggle.Click += BtnSqlToggle_Click;
 
         lblSqlOzet = new Label
         {
+            Name = "lblSqlOzet",
             AutoSize = true,
             Font = new Font("Segoe UI", 8.5F, FontStyle.Regular),
-            ForeColor = Color.FromArgb(71, 85, 105),
-            Location = new Point(150, 9),
+            ForeColor = Color.FromArgb(113, 113, 122),
+            Location = new Point(168, 12),
             Text = "0 sorgu kaydedildi"
         };
 
         pnlSqlToggleBar.Controls.Add(btnSqlToggle);
         pnlSqlToggleBar.Controls.Add(lblSqlOzet);
 
-        // Dock ve z-order hiyerarşisini SendToBack / BringToFront ile kesinleştir:
-        // Dıştan içe: pnlHeader (Top) -> pnlSqlToggleBar (en alt Bottom) -> pnlSqlContainer (Bottom) -> splSqlPanel (Bottom) -> pnlBody (Fill)
+        // Dock ve z-order hiyerarşisi (dıştan içe):
+        // pnlSidebar (tam sol) -> pnlHeader (üst) -> pnlSqlToggleBar (en alt) -> pnlSqlContainer -> splSqlPanel -> pnlBody (orta Fill)
+        Controls.Add(pnlSidebar);
         Controls.Add(pnlHeader);
         Controls.Add(pnlSqlToggleBar);
         Controls.Add(pnlSqlContainer);
         Controls.Add(splSqlPanel);
         Controls.Add(pnlBody);
 
-        pnlHeader.SendToBack();
+        pnlSidebar.SendToBack();
+        pnlHeader.BringToFront();
         pnlSqlToggleBar.BringToFront();
         pnlSqlContainer.BringToFront();
         splSqlPanel.BringToFront();
@@ -924,6 +1238,29 @@ partial class YoneticiForm
         Shown += YoneticiForm_Shown;
         FormClosed += YoneticiForm_FormClosed;
         ResumeLayout(false);
+    }
+
+    private static Button CreateSidebarButton(string name, string text, Point location)
+    {
+        var button = new Button
+        {
+            Name = name,
+            Text = text,
+            BackColor = Color.FromArgb(244, 244, 245),
+            ForeColor = Color.FromArgb(113, 113, 122),
+            FlatStyle = FlatStyle.Flat,
+            Font = new Font("Segoe UI", 10F, FontStyle.Regular),
+            Location = location,
+            Size = new Size(207, 36),
+            TextAlign = ContentAlignment.MiddleLeft,
+            Padding = new Padding(12, 0, 8, 0),
+            Cursor = Cursors.Hand,
+            UseVisualStyleBackColor = false
+        };
+        button.FlatAppearance.BorderSize = 0;
+        button.FlatAppearance.MouseOverBackColor = Color.FromArgb(228, 228, 231);
+        button.FlatAppearance.MouseDownBackColor = Color.FromArgb(212, 212, 216);
+        return button;
     }
 
     private static Panel CreateCardPanel(DockStyle dock, int height)
@@ -938,7 +1275,7 @@ partial class YoneticiForm
         {
             if (s is Panel p)
             {
-                using var pen = new Pen(Color.FromArgb(226, 232, 240), 1);
+                using var pen = new Pen(Color.FromArgb(228, 228, 231), 1);
                 e.Graphics.DrawRectangle(pen, 0, 0, p.Width - 1, p.Height - 1);
             }
         };
@@ -951,13 +1288,13 @@ partial class YoneticiForm
         {
             Dock = DockStyle.Fill,
             BackColor = Color.White,
-            Padding = new Padding(12)
+            Padding = new Padding(16)
         };
         panel.Paint += (s, e) =>
         {
             if (s is Panel p)
             {
-                using var pen = new Pen(Color.FromArgb(226, 232, 240), 1);
+                using var pen = new Pen(Color.FromArgb(228, 228, 231), 1);
                 e.Graphics.DrawRectangle(pen, 0, 0, p.Width - 1, p.Height - 1);
             }
         };
@@ -969,8 +1306,8 @@ partial class YoneticiForm
         return new Label
         {
             AutoSize = true,
-            Font = new Font("Segoe UI Semibold", 11F, FontStyle.Bold),
-            ForeColor = Color.FromArgb(15, 23, 42),
+            Font = new Font("Segoe UI Semibold", 11.5F, FontStyle.Regular),
+            ForeColor = Color.FromArgb(24, 24, 27),
             Location = location,
             Text = text
         };
@@ -981,8 +1318,8 @@ partial class YoneticiForm
         return new Label
         {
             AutoSize = true,
-            Font = new Font("Segoe UI Semibold", 8.8F, FontStyle.Bold),
-            ForeColor = Color.FromArgb(71, 85, 105),
+            Font = new Font("Segoe UI Semibold", 8.5F, FontStyle.Regular),
+            ForeColor = Color.FromArgb(113, 113, 122),
             Location = location,
             Text = text
         };
@@ -993,7 +1330,9 @@ partial class YoneticiForm
         return new TextBox
         {
             BorderStyle = BorderStyle.FixedSingle,
-            Font = new Font("Segoe UI", 9.5F, FontStyle.Regular),
+            Font = new Font("Segoe UI", 10F, FontStyle.Regular),
+            ForeColor = Color.FromArgb(24, 24, 27),
+            BackColor = Color.White,
             Location = location,
             Size = size,
             MaxLength = maxLength,
@@ -1001,21 +1340,65 @@ partial class YoneticiForm
         };
     }
 
-    private static Button CreateActionButton(string text, Color backColor, Point location, Size size)
+    private static Button CreatePrimaryButton(string text, Point location, Size size)
     {
         var button = new Button
         {
             Text = text,
-            BackColor = backColor,
+            BackColor = Color.FromArgb(24, 24, 27),
             ForeColor = Color.White,
             FlatStyle = FlatStyle.Flat,
-            Font = new Font("Segoe UI Semibold", 9F, FontStyle.Bold),
+            Font = new Font("Segoe UI Semibold", 9.5F, FontStyle.Regular),
             Location = location,
             Size = size,
             Cursor = Cursors.Hand,
             UseVisualStyleBackColor = false
         };
         button.FlatAppearance.BorderSize = 0;
+        button.FlatAppearance.MouseOverBackColor = Color.FromArgb(39, 39, 42);
+        button.FlatAppearance.MouseDownBackColor = Color.FromArgb(63, 63, 70);
+        return button;
+    }
+
+    private static Button CreateSecondaryButton(string text, Point location, Size size)
+    {
+        var button = new Button
+        {
+            Text = text,
+            BackColor = Color.White,
+            ForeColor = Color.FromArgb(24, 24, 27),
+            FlatStyle = FlatStyle.Flat,
+            Font = new Font("Segoe UI Semibold", 9.5F, FontStyle.Regular),
+            Location = location,
+            Size = size,
+            Cursor = Cursors.Hand,
+            UseVisualStyleBackColor = false
+        };
+        button.FlatAppearance.BorderSize = 1;
+        button.FlatAppearance.BorderColor = Color.FromArgb(212, 212, 216);
+        button.FlatAppearance.MouseOverBackColor = Color.FromArgb(244, 244, 245);
+        button.FlatAppearance.MouseDownBackColor = Color.FromArgb(228, 228, 231);
+        return button;
+    }
+
+    private static Button CreateDangerButton(string text, Point location, Size size)
+    {
+        var button = new Button
+        {
+            Text = text,
+            BackColor = Color.White,
+            ForeColor = Color.FromArgb(220, 38, 38),
+            FlatStyle = FlatStyle.Flat,
+            Font = new Font("Segoe UI Semibold", 9.5F, FontStyle.Regular),
+            Location = location,
+            Size = size,
+            Cursor = Cursors.Hand,
+            UseVisualStyleBackColor = false
+        };
+        button.FlatAppearance.BorderSize = 1;
+        button.FlatAppearance.BorderColor = Color.FromArgb(254, 202, 202);
+        button.FlatAppearance.MouseOverBackColor = Color.FromArgb(254, 242, 242);
+        button.FlatAppearance.MouseDownBackColor = Color.FromArgb(254, 226, 226);
         return button;
     }
 
@@ -1027,10 +1410,10 @@ partial class YoneticiForm
             BackgroundColor = Color.White,
             BorderStyle = BorderStyle.None,
             CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal,
-            GridColor = Color.FromArgb(226, 232, 240),
+            GridColor = Color.FromArgb(228, 228, 231),
             EnableHeadersVisualStyles = false,
             ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.None,
-            ColumnHeadersHeight = 36,
+            ColumnHeadersHeight = 40,
             ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing,
             RowHeadersVisible = false,
             AllowUserToAddRows = false,
@@ -1044,35 +1427,49 @@ partial class YoneticiForm
 
         grid.ColumnHeadersDefaultCellStyle = new DataGridViewCellStyle
         {
-            BackColor = Color.FromArgb(248, 250, 252),
-            ForeColor = Color.FromArgb(51, 65, 85),
-            Font = new Font("Segoe UI Semibold", 9.2F, FontStyle.Bold),
+            BackColor = Color.FromArgb(250, 250, 250),
+            ForeColor = Color.FromArgb(113, 113, 122),
+            Font = new Font("Segoe UI Semibold", 9.5F, FontStyle.Regular),
             Alignment = DataGridViewContentAlignment.MiddleLeft,
             Padding = new Padding(8, 0, 8, 0),
-            SelectionBackColor = Color.FromArgb(248, 250, 252),
-            SelectionForeColor = Color.FromArgb(51, 65, 85)
+            SelectionBackColor = Color.FromArgb(250, 250, 250),
+            SelectionForeColor = Color.FromArgb(113, 113, 122)
         };
 
         grid.DefaultCellStyle = new DataGridViewCellStyle
         {
             BackColor = Color.White,
-            ForeColor = Color.FromArgb(15, 23, 42),
-            Font = new Font("Segoe UI", 9.2F, FontStyle.Regular),
-            SelectionBackColor = Color.FromArgb(219, 234, 254),
-            SelectionForeColor = Color.FromArgb(15, 23, 42),
+            ForeColor = Color.FromArgb(24, 24, 27),
+            Font = new Font("Segoe UI", 9.5F, FontStyle.Regular),
+            SelectionBackColor = Color.FromArgb(244, 244, 245),
+            SelectionForeColor = Color.FromArgb(24, 24, 27),
             Padding = new Padding(8, 0, 8, 0)
         };
 
         grid.AlternatingRowsDefaultCellStyle = new DataGridViewCellStyle
         {
-            BackColor = Color.FromArgb(249, 250, 251),
-            ForeColor = Color.FromArgb(15, 23, 42),
-            SelectionBackColor = Color.FromArgb(219, 234, 254),
-            SelectionForeColor = Color.FromArgb(15, 23, 42)
+            BackColor = Color.FromArgb(250, 250, 250),
+            ForeColor = Color.FromArgb(24, 24, 27),
+            SelectionBackColor = Color.FromArgb(244, 244, 245),
+            SelectionForeColor = Color.FromArgb(24, 24, 27)
         };
 
-        grid.RowTemplate.Height = 32;
+        grid.RowTemplate.Height = 38;
         return grid;
+    }
+
+    private sealed class BorderlessTabControl : TabControl
+    {
+        protected override void WndProc(ref Message m)
+        {
+            if (m.Msg == 0x1328 && !DesignMode)
+            {
+                m.Result = (IntPtr)1;
+                return;
+            }
+
+            base.WndProc(ref m);
+        }
     }
 
     #endregion
