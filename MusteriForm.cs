@@ -616,14 +616,13 @@ public partial class MusteriForm : Form
 
             // 3. Başvuruyu kaydet
             const string insertSql = """
-                INSERT INTO AbonelikBasvurusu (musteri_id, arac_id, paket_id, tercih_blok_id, durum)
-                VALUES (@musteri_id, @arac_id, @paket_id, @tercih_blok_id, 'Beklemede')
+                INSERT INTO AbonelikBasvurusu (arac_id, paket_id, tercih_blok_id, durum)
+                VALUES (@arac_id, @paket_id, @tercih_blok_id, 'Beklemede')
                 RETURNING basvuru_id;
                 """;
 
             object? yeniBasvuruId = DbHelper.ExecuteScalar(
                 insertSql,
-                DbHelper.Param("@musteri_id", _musteri.KullaniciId),
                 DbHelper.Param("@arac_id", aracId),
                 DbHelper.Param("@paket_id", _seciliPaketId.Value),
                 DbHelper.Param("@tercih_blok_id", tercihBlokId, NpgsqlDbType.Integer));
@@ -662,7 +661,7 @@ public partial class MusteriForm : Form
                 INNER JOIN Arac a ON a.arac_id = ab.arac_id
                 INNER JOIN AbonelikPaketi p ON p.paket_id = ab.paket_id
                 LEFT JOIN Blok bl ON bl.blok_id = ab.tercih_blok_id
-                WHERE ab.musteri_id = @musteri_id
+                WHERE a.musteri_id = @musteri_id
                 ORDER BY ab.basvuru_tarihi DESC, ab.basvuru_id DESC;
                 """;
 
@@ -710,7 +709,7 @@ public partial class MusteriForm : Form
                 INNER JOIN AbonelikPaketi p ON p.paket_id = abv.paket_id
                 INNER JOIN ParkYeri py ON py.park_yeri_id = abn.park_yeri_id
                 INNER JOIN Blok bl ON bl.blok_id = py.blok_id
-                WHERE abv.musteri_id = @musteri_id
+                WHERE a.musteri_id = @musteri_id
                 ORDER BY abn.baslangic_tarihi DESC, abn.abonelik_id DESC;
                 """;
 

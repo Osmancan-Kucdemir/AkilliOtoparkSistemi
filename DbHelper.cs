@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using Npgsql;
 using NpgsqlTypes;
@@ -57,8 +58,37 @@ public sealed class SqlLogEntry
 /// </summary>
 public static class DbHelper
 {
-    public const string ConnectionString =
-        "Host=localhost;Port=5432;Username=postgres;Password=barbaros;Database=otopark_db";
+    private const string BaglantiDosyasi = "dbayar.json";
+    private const string BaglantiOrtamDegiskeni = "OTOPARK_DB";
+
+    private static readonly Lazy<string> _connectionString =
+        new(BaglantiBilgisiniOku, LazyThreadSafetyMode.PublicationOnly);
+
+    /// <summary>
+    /// Bağlantı bilgisini önce OTOPARK_DB ortam değişkeninden, yoksa git'e eklenmeyen dbayar.json dosyasından okur.
+    /// </summary>
+    private static string BaglantiBilgisiniOku()
+    {
+        string? ortam = Environment.GetEnvironmentVariable(BaglantiOrtamDegiskeni);
+        if (!string.IsNullOrWhiteSpace(ortam))
+        {
+            return ortam;
+        }
+
+        string yol = Path.Combine(AppContext.BaseDirectory, BaglantiDosyasi);
+        if (File.Exists(yol))
+        {
+            using JsonDocument belge = JsonDocument.Parse(File.ReadAllText(yol));
+            if (belge.RootElement.TryGetProperty("ConnectionString", out JsonElement deger) &&
+                !string.IsNullOrWhiteSpace(deger.GetString()))
+            {
+                return deger.GetString()!;
+            }
+        }
+
+        throw new InvalidOperationException(
+            "Bağlantı ayarı yok: dbayar.ornek.json dosyasını dbayar.json adıyla kopyalayıp şifreyi yazın.");
+    }
 
     /// <summary>
     /// DbHelper üzerinden bir SQL sorgusu çalıştırıldığında tetiklenen canlı günlük olayı.
@@ -70,7 +100,7 @@ public static class DbHelper
     /// </summary>
     public static NpgsqlConnection GetConnection()
     {
-        return new NpgsqlConnection(ConnectionString);
+        return new NpgsqlConnection(_connectionString.Value);
     }
 
     /// <summary>
@@ -371,19 +401,33 @@ public static class DbHelper
         return Regex.Replace(plaka, @"\s+", string.Empty).ToUpperInvariant();
     }
 
+    private const string KarmaOneki = "pbkdf2-sha256";
+    private const int KarmaTekrarSayisi = 210_000;
+    private const int TuzUzunlugu = 16;
+    private const int KarmaUzunlugu = 32;
+
     /// <summary>
-    /// Düz metin şifreyi SHA-256 küçük harfli hex karma değerine dönüştürür.
+    /// Şifreyi rastgele tuz ve PBKDF2 ile karmalar. Biçim: pbkdf2-sha256$tekrar$tuz$karma
     /// </summary>
     public static string HashPassword(string plainPassword)
     {
-        byte[] bytes = Encoding.UTF8.GetBytes(plainPassword);
-        byte[] hash = SHA256.HashData(bytes);
-        return Convert.ToHexString(hash).ToLowerInvariant();
+        byte[] tuz = RandomNumberGenerator.GetBytes(TuzUzunlugu);
+        byte[] karma = Rfc2898DeriveBytes.Pbkdf2(
+            plainPassword, tuz, KarmaTekrarSayisi, HashAlgorithmName.SHA256, KarmaUzunlugu);
+        return $"{KarmaOneki}${KarmaTekrarSayisi}${Convert.ToBase64String(tuz)}${Convert.ToBase64String(karma)}";
     }
 
     /// <summary>
-    /// Kullanıcının girdiği şifreyi veritabanındaki sifre_hash değeri ile doğrular.
-    /// SHA-256 karma değerini sabit zamanlı kontrol eder; ayrıca düz metin tohum (seed) kayıtlarıyla da uyumludur.
+    /// Kayıt eski (tuzsuz SHA-256) biçimdeyse true döner; başarılı girişte yeni biçime çevrilir.
+    /// </summary>
+    public static bool SifreYenilenmeliMi(string storedHash)
+    {
+        return !storedHash.StartsWith(KarmaOneki + "$", StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Girilen şifreyi sifre_hash değeriyle sabit zamanlı karşılaştırır.
+    /// Eski SHA-256 kayıtları desteklenir, düz metin kayıtlar kabul edilmez.
     /// </summary>
     public static bool VerifyPassword(string plainPassword, string storedHash)
     {
@@ -392,20 +436,38 @@ public static class DbHelper
             return false;
         }
 
-        string computedHash = HashPassword(plainPassword);
-        byte[] computedBytes = Encoding.UTF8.GetBytes(computedHash);
-        byte[] storedLowerBytes = Encoding.UTF8.GetBytes(storedHash.Trim().ToLowerInvariant());
-
-        if (computedBytes.Length == storedLowerBytes.Length &&
-            CryptographicOperations.FixedTimeEquals(computedBytes, storedLowerBytes))
+        try
         {
-            return true;
-        }
+            if (SifreYenilenmeliMi(storedHash))
+            {
+                byte[] eskiKarma = Convert.FromHexString(storedHash.Trim());
+                byte[] girilenKarma = SHA256.HashData(Encoding.UTF8.GetBytes(plainPassword));
+                return CryptographicOperations.FixedTimeEquals(girilenKarma, eskiKarma);
+            }
 
-        // Tohum/örnek verilerde düz metin şifre tanımlandıysa doğrudan eşleşme desteği
-        byte[] plainBytes = Encoding.UTF8.GetBytes(plainPassword);
-        byte[] storedRawBytes = Encoding.UTF8.GetBytes(storedHash);
-        return plainBytes.Length == storedRawBytes.Length &&
-               CryptographicOperations.FixedTimeEquals(plainBytes, storedRawBytes);
+            string[] parcalar = storedHash.Split('$');
+            if (parcalar.Length != 4 || !int.TryParse(parcalar[1], out int tekrar) || tekrar <= 0)
+            {
+                return false;
+            }
+
+            byte[] beklenen = Convert.FromBase64String(parcalar[3]);
+            if (beklenen.Length != KarmaUzunlugu)
+            {
+                return false;
+            }
+
+            byte[] hesaplanan = Rfc2898DeriveBytes.Pbkdf2(
+                plainPassword,
+                Convert.FromBase64String(parcalar[2]),
+                tekrar,
+                HashAlgorithmName.SHA256,
+                KarmaUzunlugu);
+            return CryptographicOperations.FixedTimeEquals(hesaplanan, beklenen);
+        }
+        catch (FormatException)
+        {
+            return false;
+        }
     }
 }

@@ -399,3 +399,6 @@ FodyWeavers.xsd
 
 # JetBrains Rider
 *.sln.iml
+
+# Yerel veritabanı bağlantı ayarı (şifre içerir)
+dbayar.json
