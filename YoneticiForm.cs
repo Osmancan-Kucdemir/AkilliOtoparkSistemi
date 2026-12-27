@@ -1,4 +1,6 @@
 using System.Data;
+using System.Drawing.Drawing2D;
+using System.Reflection;
 using NpgsqlTypes;
 
 namespace AkilliOtoparkSistemi;
@@ -13,7 +15,26 @@ public partial class YoneticiForm : Form
     }
 
     private const int MaxSqlLogCount = 50;
-    private static readonly Font BoldStatusFont = new("Segoe UI Semibold", 9F, FontStyle.Bold);
+    private static readonly Font BoldStatusFont = new("Segoe UI Semibold", 9.5F, FontStyle.Regular);
+    private static readonly Font SidebarActiveFont = new("Segoe UI Semibold", 10F, FontStyle.Regular);
+    private static readonly Font SidebarInactiveFont = new("Segoe UI", 10F, FontStyle.Regular);
+
+    // Nötr Zinc Monokrom Palet (Stripe / Linear)
+    private static readonly Color ColorSidebarBg = Color.FromArgb(244, 244, 245);          // #F4F4F5
+    private static readonly Color ColorSidebarActiveBg = Color.FromArgb(228, 228, 231);    // #E4E4E7
+    private static readonly Color ColorSidebarTextActive = Color.FromArgb(24, 24, 27);     // #18181B
+    private static readonly Color ColorSidebarTextInactive = Color.FromArgb(113, 113, 122);// #71717A
+    private static readonly Color ColorPrimary = Color.FromArgb(24, 24, 27);               // #18181B
+    private static readonly Color ColorPrimaryHover = Color.FromArgb(39, 39, 42);          // #27272A
+    private static readonly Color ColorBorder = Color.FromArgb(228, 228, 231);             // #E4E4E7
+    private static readonly Color ColorTextPrimary = Color.FromArgb(24, 24, 27);           // #18181B
+    private static readonly Color ColorTextSecondary = Color.FromArgb(113, 113, 122);      // #71717A
+    private static readonly Color ColorMutedBg = Color.FromArgb(244, 244, 245);            // #F4F4F5
+
+    // Yumuşak Semantik Metin Renkleri (Yalnızca Tablo Durum Metni ve Günlük İçin)
+    private static readonly Color ColorSuccess = Color.FromArgb(5, 150, 105);              // #059669
+    private static readonly Color ColorError = Color.FromArgb(220, 38, 38);                // #DC2626
+    private static readonly Color ColorWarning = Color.FromArgb(217, 119, 6);              // #D97706
 
     private readonly OturumKullanici _yonetici;
     private readonly List<SqlLogEntry> _sqlLoglar = new();
@@ -25,6 +46,12 @@ public partial class YoneticiForm : Form
     private int? _seciliPaketId;
     private int? _seciliBasvuruId;
     private AktifRaporTuru _aktifRapor = AktifRaporTuru.Yok;
+
+    private readonly TextBox _txtBlokAra;
+    private readonly TextBox _txtParkAra;
+    private readonly TextBox _txtPaketAra;
+    private readonly TextBox _txtBasvuruAra;
+    private readonly TextBox _txtAktifAracAra;
 
     private bool _bloklarYukleniyor;
     private bool _parkYerleriYukleniyor;
@@ -38,9 +65,217 @@ public partial class YoneticiForm : Form
     {
         _yonetici = yonetici;
         InitializeComponent();
+        InitializeModernUi();
+
+        _txtBlokAra = ListeArama.Ekle(dgvBloklar, "Blok adı, konum veya yönetici ara...", () => BloklariYukle(_seciliBlokId));
+        _txtParkAra = ListeArama.Ekle(dgvParkYerleri, "Yer no, kat, tip veya durum ara...", () => ParkYerleriniYukle(_seciliBlokId, _seciliParkYeriId));
+        _txtPaketAra = ListeArama.Ekle(dgvPaketler, "Paket adı, süre tipi veya açıklama ara...", () => PaketleriYukle(_seciliPaketId));
+        _txtBasvuruAra = ListeArama.Ekle(dgvBasvurular, "Müşteri, plaka, paket veya blok ara...", BekleyenBasvurulariYukle);
+        _txtAktifAracAra = ListeArama.Ekle(dgvAktifAraclar, "Plaka, araç sahibi, blok veya yer no ara...", AktifAraclariYukle);
 
         lblYoneticiBilgi.Text = $"{_yonetici.AdSoyad}\n{_yonetici.Eposta}";
         DbHelper.QueryExecuted += DbHelper_QueryExecuted;
+    }
+
+    private void InitializeModernUi()
+    {
+        DoubleBuffered = true;
+
+        Control[] bufferedControls =
+        [
+            pnlSidebar, pnlSidebarBrand, pnlSidebarLogo,
+            pnlHeader, pnlHeaderRight, pnlBody,
+            splitBlokPark, pnlBlokForm, pnlBlokGrid, pnlParkForm, pnlParkGrid,
+            pnlPaketForm, pnlPaketGrid,
+            pnlBasvuruIslem, pnlBasvuruGrid,
+            pnlGirisForm, pnlAktifAraclar, pnlAktifAracBar,
+            pnlRaporButonlar, pnlRaporGrid,
+            pnlSqlToggleBar, pnlSqlContainer, pnlSqlHeader, pnlSqlLogHost,
+            dgvBloklar, dgvParkYerleri, dgvPaketler,
+            dgvBasvurular, dgvAktifAraclar, dgvRapor
+        ];
+
+        foreach (Control control in bufferedControls)
+        {
+            EnableDoubleBuffering(control);
+        }
+
+        ModernizeTextBox(txtBlokAdi, 36);
+        ModernizeTextBox(txtBlokKonum, 36);
+        ModernizeTextBox(txtYerNo, 36);
+        ModernizeTextBox(txtPaketAdi, 36);
+        ModernizeTextBox(txtPaketAciklama, 36);
+        ModernizeTextBox(txtRedNedeni, 36);
+        ModernizeTextBox(txtMisafirPlaka, 36);
+
+        AttachSidebarButtonPainting(btnNavBlokPark, tabBlokPark);
+        AttachSidebarButtonPainting(btnNavPaketler, tabPaketler);
+        AttachSidebarButtonPainting(btnNavBasvurular, tabBasvurular);
+        AttachSidebarButtonPainting(btnNavGirisCikis, tabGirisCikis);
+        AttachSidebarButtonPainting(btnNavRaporlar, tabRaporlar);
+
+        UpdateNavigationUi();
+    }
+
+    private static void EnableDoubleBuffering(Control control)
+    {
+        typeof(Control).GetProperty(
+            "DoubleBuffered",
+            BindingFlags.Instance | BindingFlags.NonPublic)?.SetValue(control, true);
+    }
+
+    private static void ModernizeTextBox(TextBox textBox, int wrapperHeight)
+    {
+        Control? parent = textBox.Parent;
+        if (parent is null)
+        {
+            return;
+        }
+
+        Point originalLocation = textBox.Location;
+        int originalWidth = textBox.Width;
+        int originalTabIndex = textBox.TabIndex;
+
+        var wrapper = new Panel
+        {
+            BackColor = textBox.Enabled ? Color.White : ColorMutedBg,
+            Cursor = textBox.Enabled ? Cursors.IBeam : Cursors.Default,
+            Location = originalLocation,
+            Size = new Size(originalWidth, textBox.LogicalToDeviceUnits(wrapperHeight)),
+            TabIndex = originalTabIndex,
+            TabStop = false
+        };
+        EnableDoubleBuffering(wrapper);
+
+        parent.Controls.Remove(textBox);
+
+        textBox.BorderStyle = BorderStyle.None;
+        textBox.BackColor = textBox.Enabled ? Color.White : ColorMutedBg;
+        textBox.ForeColor = ColorTextPrimary;
+        textBox.TabIndex = 0;
+
+        int horizontalPadding = 10;
+        textBox.Width = Math.Max(40, wrapper.Width - (horizontalPadding * 2));
+        // Ekran ölçeği büyükken harflerin alt kısmı kesilmesin diye kutuya küçük bir pay bırakılır.
+        textBox.AutoSize = false;
+        textBox.Height = textBox.PreferredHeight + textBox.LogicalToDeviceUnits(4);
+        int topOffset = Math.Max(0, (wrapper.Height - textBox.Height) / 2);
+        textBox.Location = new Point(horizontalPadding, topOffset);
+        textBox.Anchor = AnchorStyles.Left | AnchorStyles.Right;
+
+        wrapper.Controls.Add(textBox);
+        parent.Controls.Add(wrapper);
+
+        wrapper.Click += (_, _) =>
+        {
+            if (textBox.Enabled)
+            {
+                textBox.Focus();
+            }
+        };
+        textBox.Enter += (_, _) => wrapper.Invalidate();
+        textBox.Leave += (_, _) => wrapper.Invalidate();
+        textBox.EnabledChanged += (_, _) =>
+        {
+            Color surface = textBox.Enabled ? Color.White : ColorMutedBg;
+            wrapper.BackColor = surface;
+            wrapper.Cursor = textBox.Enabled ? Cursors.IBeam : Cursors.Default;
+            textBox.BackColor = surface;
+            wrapper.Invalidate();
+        };
+        wrapper.Paint += (_, e) =>
+        {
+            e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+            bool focused = textBox.Focused && textBox.Enabled;
+            Color borderColor = focused ? ColorPrimary : ColorBorder;
+            float borderWidth = focused ? 1.5F : 1F;
+
+            var rect = new Rectangle(0, 0, wrapper.Width - 1, wrapper.Height - 1);
+            using var path = CreateRoundedRectPath(rect, 6);
+            using var pen = new Pen(borderColor, borderWidth);
+            e.Graphics.DrawPath(pen, path);
+        };
+    }
+
+    private void AttachSidebarButtonPainting(Button button, TabPage targetTab)
+    {
+        // Nötr Zinc tasarımında aktif öğe doğrudan #E4E4E7 dolgu ve #18181B koyu metin ile vurgulanır.
+    }
+
+    private void UpdateNavigationUi()
+    {
+        TabPage? activeTab = tabMain.SelectedTab;
+
+        UpdateSidebarButtonState(btnNavBlokPark, activeTab == tabBlokPark);
+        UpdateSidebarButtonState(btnNavPaketler, activeTab == tabPaketler);
+        UpdateSidebarButtonState(btnNavBasvurular, activeTab == tabBasvurular);
+        UpdateSidebarButtonState(btnNavGirisCikis, activeTab == tabGirisCikis);
+        UpdateSidebarButtonState(btnNavRaporlar, activeTab == tabRaporlar);
+
+        if (activeTab == tabPaketler)
+        {
+            lblAppTitle.Text = "Abonelik Paketleri";
+            lblAppSubtitle.Text = "Aylık ve yıllık abonelik paketlerini tanımlayın, güncelleyin ve yönetin";
+        }
+        else if (activeTab == tabBasvurular)
+        {
+            lblAppTitle.Text = "Başvuru Onayı";
+            lblAppSubtitle.Text = "Bekleyen müşteri abonelik başvurularını onaylayın veya reddedin";
+        }
+        else if (activeTab == tabGirisCikis)
+        {
+            lblAppTitle.Text = "Araç Giriş-Çıkış";
+            lblAppSubtitle.Text = "Kayıtlı ve misafir araç girişlerini kaydedin, içerideki araçların çıkışını yapın";
+        }
+        else if (activeTab == tabRaporlar)
+        {
+            lblAppTitle.Text = "Raporlar ve Bakım";
+            lblAppSubtitle.Text = "Blok doluluk, abonelik dağılım raporları ve abonelik bakım işlemlerini yönetin";
+        }
+        else
+        {
+            lblAppTitle.Text = "Blok ve Park Yeri Yönetimi";
+            lblAppSubtitle.Text = "Otopark bloklarını, kapasitelerini ve park yeri durumlarını yönetin";
+        }
+    }
+
+    private static void UpdateSidebarButtonState(Button button, bool isActive)
+    {
+        button.BackColor = isActive ? ColorSidebarActiveBg : ColorSidebarBg;
+        button.ForeColor = isActive ? ColorSidebarTextActive : ColorSidebarTextInactive;
+        button.Font = isActive ? SidebarActiveFont : SidebarInactiveFont;
+        button.FlatAppearance.MouseOverBackColor = ColorSidebarActiveBg;
+        button.Invalidate();
+    }
+
+    private void PnlSidebarLogo_Paint(object? sender, PaintEventArgs e)
+    {
+        e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+
+        var rect = new Rectangle(0, 0, pnlSidebarLogo.Width - 1, pnlSidebarLogo.Height - 1);
+        using var path = CreateRoundedRectPath(rect, 6);
+        using var brush = new SolidBrush(ColorPrimary);
+        e.Graphics.FillPath(brush, path);
+
+        using var font = new Font("Segoe UI", 13F, FontStyle.Bold);
+        using var sf = new StringFormat
+        {
+            Alignment = StringAlignment.Center,
+            LineAlignment = StringAlignment.Center
+        };
+        e.Graphics.DrawString("P", font, Brushes.White, rect, sf);
+    }
+
+    private static GraphicsPath CreateRoundedRectPath(Rectangle bounds, int radius)
+    {
+        int diameter = radius * 2;
+        var path = new GraphicsPath();
+        path.AddArc(bounds.X, bounds.Y, diameter, diameter, 180, 90);
+        path.AddArc(bounds.Right - diameter, bounds.Y, diameter, diameter, 270, 90);
+        path.AddArc(bounds.Right - diameter, bounds.Bottom - diameter, diameter, diameter, 0, 90);
+        path.AddArc(bounds.X, bounds.Bottom - diameter, diameter, diameter, 90, 90);
+        path.CloseFigure();
+        return path;
     }
 
     private void YoneticiForm_FormClosed(object? sender, FormClosedEventArgs e)
@@ -52,10 +287,11 @@ public partial class YoneticiForm : Form
     {
         try
         {
+            // Açılışta yalnızca görünen sekme yüklenir. Diğer sekmeler açıldıklarında TabMain_SelectedIndexChanged
+            // içinde yüklenir; görünmeyen listenin sütunlarını ayarlamak "Object reference" hatasına yol açıyordu.
             BloklariYukle();
-            PaketleriYukle();
-            BekleyenBasvurulariYukle();
-            GirisCikisVerileriniYukle();
+            UpdateNavigationUi();
+            ActiveControl = btnNavBlokPark;
         }
         catch (Exception ex)
         {
@@ -89,6 +325,8 @@ public partial class YoneticiForm : Form
 
     private void TabMain_SelectedIndexChanged(object? sender, EventArgs e)
     {
+        UpdateNavigationUi();
+
         if (tabMain.SelectedTab == tabBlokPark)
         {
             BloklariYukle(_seciliBlokId);
@@ -121,7 +359,7 @@ public partial class YoneticiForm : Form
         {
             _bloklarYukleniyor = true;
 
-            const string sql = """
+            string sql = $"""
                 SELECT
                     b.blok_id,
                     b.blok_adi,
@@ -131,10 +369,11 @@ public partial class YoneticiForm : Form
                     COALESCE(y.ad || ' ' || y.soyad, 'Atanmamış') AS yonetici_adi
                 FROM Blok b
                 LEFT JOIN OtoparkYoneticisi y ON y.yonetici_id = b.yonetici_id
+                WHERE {ListeArama.Kosul("b.blok_adi, b.konum, concat(y.ad, ' ', y.soyad)")}
                 ORDER BY b.blok_id ASC;
                 """;
 
-            DataTable dt = DbHelper.ExecuteQuery(sql);
+            DataTable dt = DbHelper.ExecuteQuery(sql, DbHelper.Param("@arama", _txtBlokAra.Text));
             dgvBloklar.DataSource = dt;
             dgvBloklar.ColumnHeadersDefaultCellStyle.WrapMode = DataGridViewTriState.False;
 
@@ -256,6 +495,7 @@ public partial class YoneticiForm : Form
                 DbHelper.Param("@kapasite", kapasite));
 
             int? secilecekId = yeniId is null ? null : Convert.ToInt32(yeniId);
+            _txtBlokAra.Clear();
             BloklariYukle(secilecekId);
             UygunParkYerleriniYukle();
             BilgiMesajiGoster($"'{blokAdi}' bloğu başarıyla eklendi.");
@@ -366,22 +606,28 @@ public partial class YoneticiForm : Form
                 return;
             }
 
-            const string sql = """
+            string sql = $"""
                 SELECT park_yeri_id, blok_id, yer_no, kat_no, yer_tipi, durum
                 FROM ParkYeri
                 WHERE blok_id = @blok_id
+                  AND {ListeArama.Kosul("yer_no, concat('kat ', kat_no), yer_tipi, durum")}
                 ORDER BY kat_no ASC, yer_no ASC;
                 """;
 
-            DataTable dt = DbHelper.ExecuteQuery(sql, DbHelper.Param("@blok_id", blokId.Value));
+            DataTable dt = DbHelper.ExecuteQuery(sql, DbHelper.Param("@blok_id", blokId.Value), DbHelper.Param("@arama", _txtParkAra.Text));
             dgvParkYerleri.DataSource = dt;
 
-            SetColumnHeader(dgvParkYerleri, "park_yeri_id", "ID", 54);
+            SetColumnHeader(dgvParkYerleri, "park_yeri_id", "ID", 56);
             HideColumn(dgvParkYerleri, "blok_id");
-            SetColumnHeader(dgvParkYerleri, "yer_no", "Yer No", 95);
+            SetColumnHeader(dgvParkYerleri, "yer_no", "Yer No", 96);
             SetColumnHeader(dgvParkYerleri, "kat_no", "Kat", 64);
-            SetColumnHeader(dgvParkYerleri, "yer_tipi", "Yer Tipi", 110);
-            SetColumnHeader(dgvParkYerleri, "durum", "Durum", 100);
+            SetColumnHeader(dgvParkYerleri, "yer_tipi", "Yer Tipi");
+            SetColumnHeader(dgvParkYerleri, "durum", "Durum", 112);
+
+            if (dgvParkYerleri.Columns["yer_tipi"] is not null)
+            {
+                dgvParkYerleri.Columns["yer_tipi"]!.MinimumWidth = 96;
+            }
 
             if (dgvParkYerleri.Rows.Count > 0)
             {
@@ -454,11 +700,11 @@ public partial class YoneticiForm : Form
         e.CellStyle.Font = BoldStatusFont;
         e.CellStyle.ForeColor = durum switch
         {
-            "Bos" => Color.FromArgb(5, 150, 105),
-            "Dolu" => Color.FromArgb(220, 38, 38),
-            "Rezerve" => Color.FromArgb(37, 99, 235),
-            "Bakimda" => Color.FromArgb(217, 119, 6),
-            _ => Color.FromArgb(15, 23, 42)
+            "Bos" => ColorSuccess,
+            "Dolu" => ColorError,
+            "Bakimda" => ColorWarning,
+            "Rezerve" => ColorWarning,
+            _ => ColorTextPrimary
         };
     }
 
@@ -516,6 +762,7 @@ public partial class YoneticiForm : Form
                 DbHelper.Param("@durum", durum));
 
             int? secilecekId = yeniId is null ? null : Convert.ToInt32(yeniId);
+            _txtParkAra.Clear();
             ParkYerleriniYukle(_seciliBlokId, secilecekId);
             UygunParkYerleriniYukle();
             BilgiMesajiGoster($"'{yerNo}' park yeri eklendi.");
@@ -635,13 +882,14 @@ public partial class YoneticiForm : Form
         {
             _paketlerYukleniyor = true;
 
-            const string sql = """
+            string sql = $"""
                 SELECT paket_id, paket_adi, sure_tipi, sure_ay, ucret, aciklama, aktif_mi
                 FROM AbonelikPaketi
+                WHERE {ListeArama.Kosul("paket_adi, sure_tipi, aciklama")}
                 ORDER BY paket_id ASC;
                 """;
 
-            DataTable dt = DbHelper.ExecuteQuery(sql);
+            DataTable dt = DbHelper.ExecuteQuery(sql, DbHelper.Param("@arama", _txtPaketAra.Text));
             dgvPaketler.DataSource = dt;
 
             SetColumnHeader(dgvPaketler, "paket_id", "ID", 60);
@@ -789,6 +1037,7 @@ public partial class YoneticiForm : Form
                 DbHelper.Param("@aktif_mi", aktifMi));
 
             int? secilecekId = yeniId is null ? null : Convert.ToInt32(yeniId);
+            _txtPaketAra.Clear();
             PaketleriYukle(secilecekId);
             BilgiMesajiGoster($"'{paketAdi}' paketi eklendi.");
         }
@@ -894,7 +1143,7 @@ public partial class YoneticiForm : Form
         {
             _basvurularYukleniyor = true;
 
-            const string sql = """
+            string sql = $"""
                 SELECT
                     ab.basvuru_id,
                     m.ad || ' ' || m.soyad AS musteri_adi,
@@ -911,21 +1160,27 @@ public partial class YoneticiForm : Form
                 INNER JOIN AbonelikPaketi p ON p.paket_id = ab.paket_id
                 LEFT JOIN Blok b ON b.blok_id = ab.tercih_blok_id
                 WHERE ab.durum = 'Beklemede'
+                  AND {ListeArama.Kosul("concat(m.ad, ' ', m.soyad), a.plaka, p.paket_adi, b.blok_adi")}
                 ORDER BY ab.basvuru_tarihi ASC;
                 """;
 
-            DataTable dt = DbHelper.ExecuteQuery(sql);
+            DataTable dt = DbHelper.ExecuteQuery(sql, DbHelper.Param("@arama", _txtBasvuruAra.Text));
             dgvBasvurular.DataSource = dt;
 
-            SetColumnHeader(dgvBasvurular, "basvuru_id", "Başvuru ID", 90);
-            SetColumnHeader(dgvBasvurular, "musteri_adi", "Müşteri Adı", 170);
-            SetColumnHeader(dgvBasvurular, "plaka", "Araç Plakası", 115);
-            SetColumnHeader(dgvBasvurular, "paket_adi", "Paket Adı", 170);
-            SetColumnHeader(dgvBasvurular, "sure_tipi", "Süre Tipi", 90);
-            SetColumnHeader(dgvBasvurular, "ucret", "Ücret (₺)", 100);
-            SetColumnHeader(dgvBasvurular, "tercih_blok", "Tercih Edilen Blok", 130);
-            SetColumnHeader(dgvBasvurular, "basvuru_tarihi", "Başvuru Tarihi", 145);
-            SetColumnHeader(dgvBasvurular, "durum", "Durum", 95);
+            SetColumnHeader(dgvBasvurular, "basvuru_id", "Başvuru ID", 96);
+            SetColumnHeader(dgvBasvurular, "musteri_adi", "Müşteri Adı", 130);
+            SetColumnHeader(dgvBasvurular, "plaka", "Araç Plakası", 112);
+            SetColumnHeader(dgvBasvurular, "paket_adi", "Paket Adı");
+            SetColumnHeader(dgvBasvurular, "sure_tipi", "Süre Tipi", 88);
+            SetColumnHeader(dgvBasvurular, "ucret", "Ücret (₺)", 104);
+            SetColumnHeader(dgvBasvurular, "tercih_blok", "Tercih Edilen Blok", 128);
+            SetColumnHeader(dgvBasvurular, "basvuru_tarihi", "Başvuru Tarihi", 144);
+            SetColumnHeader(dgvBasvurular, "durum", "Durum", 104);
+
+            if (dgvBasvurular.Columns["paket_adi"] is not null)
+            {
+                dgvBasvurular.Columns["paket_adi"]!.MinimumWidth = 144;
+            }
 
             if (dgvBasvurular.Columns["ucret"] is not null)
             {
@@ -948,7 +1203,9 @@ public partial class YoneticiForm : Form
             {
                 _basvurularYukleniyor = false;
                 _seciliBasvuruId = null;
-                lblSeciliBasvuru.Text = "Beklemede olan abonelik başvurusu bulunmamaktadır.";
+                lblSeciliBasvuru.Text = string.IsNullOrWhiteSpace(_txtBasvuruAra.Text)
+                    ? "Beklemede olan abonelik başvurusu bulunmamaktadır."
+                    : "Aramanızla eşleşen bekleyen başvuru bulunamadı.";
             }
         }
         catch (Exception ex)
@@ -966,6 +1223,22 @@ public partial class YoneticiForm : Form
         }
 
         SeciliBasvuruyuGuncelle(dgvBasvurular.SelectedRows[0]);
+    }
+
+    private void DgvBasvurular_CellFormatting(object? sender, DataGridViewCellFormattingEventArgs e)
+    {
+        if (e.RowIndex < 0 || e.ColumnIndex < 0 || e.CellStyle is null ||
+            dgvBasvurular.Columns[e.ColumnIndex].Name != "durum" || e.Value is null)
+        {
+            return;
+        }
+
+        string durum = e.Value.ToString() ?? string.Empty;
+        e.CellStyle.Font = BoldStatusFont;
+        if (durum == "Beklemede")
+        {
+            e.CellStyle.ForeColor = ColorWarning;
+        }
     }
 
     private void SeciliBasvuruyuGuncelle(DataGridViewRow row)
@@ -1226,7 +1499,7 @@ public partial class YoneticiForm : Form
     {
         try
         {
-            const string sql = """
+            string sql = $"""
                 SELECT
                     g.hareket_id,
                     g.plaka,
@@ -1243,27 +1516,35 @@ public partial class YoneticiForm : Form
                 LEFT JOIN Arac a ON a.arac_id = g.arac_id
                 LEFT JOIN Musteri m ON m.musteri_id = a.musteri_id
                 WHERE g.cikis_zamani IS NULL
+                  AND {ListeArama.Kosul("g.plaka, CASE WHEN g.arac_id IS NULL THEN 'Misafir' ELSE concat(m.ad, ' ', m.soyad) END, bl.blok_adi, py.yer_no")}
                 ORDER BY g.giris_zamani DESC;
                 """;
 
-            DataTable dt = DbHelper.ExecuteQuery(sql);
+            DataTable dt = DbHelper.ExecuteQuery(sql, DbHelper.Param("@arama", _txtAktifAracAra.Text));
             dgvAktifAraclar.DataSource = dt;
 
-            SetColumnHeader(dgvAktifAraclar, "hareket_id", "Hareket ID", 88);
-            SetColumnHeader(dgvAktifAraclar, "plaka", "Plaka", 115);
-            SetColumnHeader(dgvAktifAraclar, "arac_sahibi", "Araç Sahibi", 170);
-            SetColumnHeader(dgvAktifAraclar, "blok_adi", "Blok", 105);
-            SetColumnHeader(dgvAktifAraclar, "yer_no", "Yer No", 90);
+            SetColumnHeader(dgvAktifAraclar, "hareket_id", "Hareket ID", 96);
+            SetColumnHeader(dgvAktifAraclar, "plaka", "Plaka", 112);
+            SetColumnHeader(dgvAktifAraclar, "arac_sahibi", "Araç Sahibi");
+            SetColumnHeader(dgvAktifAraclar, "blok_adi", "Blok", 104);
+            SetColumnHeader(dgvAktifAraclar, "yer_no", "Yer No", 88);
             SetColumnHeader(dgvAktifAraclar, "kat_no", "Kat", 64);
-            SetColumnHeader(dgvAktifAraclar, "giris_zamani", "Giriş Zamanı", 155);
-            SetColumnHeader(dgvAktifAraclar, "giris_onaylayan", "Giriş Onaylayan", 155);
+            SetColumnHeader(dgvAktifAraclar, "giris_zamani", "Giriş Zamanı", 160);
+            SetColumnHeader(dgvAktifAraclar, "giris_onaylayan", "Giriş Onaylayan", 152);
+
+            if (dgvAktifAraclar.Columns["arac_sahibi"] is not null)
+            {
+                dgvAktifAraclar.Columns["arac_sahibi"]!.MinimumWidth = 152;
+            }
 
             if (dgvAktifAraclar.Columns["giris_zamani"] is not null)
             {
                 dgvAktifAraclar.Columns["giris_zamani"]!.DefaultCellStyle.Format = "dd.MM.yyyy HH:mm:ss";
             }
 
-            lblAktifAracSayisi.Text = $"({dt.Rows.Count} aktif araç)";
+            lblAktifAracSayisi.Text = string.IsNullOrWhiteSpace(_txtAktifAracAra.Text)
+                ? $"({dt.Rows.Count} aktif araç)"
+                : $"({dt.Rows.Count} sonuç)";
         }
         catch (Exception ex)
         {
@@ -1348,6 +1629,27 @@ public partial class YoneticiForm : Form
                 return;
             }
 
+            // Misafir olarak girilen plaka sistemde kayıtlıysa hareket o araca bağlanır;
+            // böylece abonelik ücrete yansır ve hareket müşterinin geçmişinde görünür.
+            bool kayitliAracBulundu = false;
+            if (!aracId.HasValue)
+            {
+                const string kayitliAracSql = """
+                    SELECT arac_id
+                    FROM Arac
+                    WHERE REGEXP_REPLACE(UPPER(plaka), '\s+', '', 'g') = @plaka
+                    ORDER BY arac_id
+                    LIMIT 1;
+                    """;
+
+                object? kayitliAracId = DbHelper.ExecuteScalar(kayitliAracSql, DbHelper.Param("@plaka", plaka));
+                if (kayitliAracId is not null)
+                {
+                    aracId = Convert.ToInt32(kayitliAracId);
+                    kayitliAracBulundu = true;
+                }
+            }
+
             // SADECE GirisCikisKaydi INSERT atılır; ParkYeri.durum = 'Dolu' güncellemesi trg_arac_giris_cikis trigger'ı tarafından yapılır.
             const string insertSql = """
                 INSERT INTO GirisCikisKaydi (arac_id, park_yeri_id, giris_onaylayan_id, plaka)
@@ -1363,11 +1665,15 @@ public partial class YoneticiForm : Form
                 DbHelper.Param("@plaka", plaka));
 
             txtMisafirPlaka.Clear();
+            _txtAktifAracAra.Clear();
             AktifAraclariYukle();
             UygunParkYerleriniYukle();
             ParkYerleriniYukle(_seciliBlokId);
 
-            BilgiMesajiGoster($"'{plaka}' plakalı aracın girişi kaydedildi (Hareket #{hareketId}).");
+            string kayitliAracNotu = kayitliAracBulundu
+                ? "\n\nBu plaka sistemde kayıtlı olduğu için giriş, misafir yerine kayıtlı araç olarak işlendi."
+                : string.Empty;
+            BilgiMesajiGoster($"'{plaka}' plakalı aracın girişi kaydedildi (Hareket #{hareketId}).{kayitliAracNotu}");
         }
         catch (Exception ex)
         {
@@ -1569,6 +1875,43 @@ public partial class YoneticiForm : Form
         }
     }
 
+    private void DgvRapor_CellFormatting(object? sender, DataGridViewCellFormattingEventArgs e)
+    {
+        if (_aktifRapor != AktifRaporTuru.BlokDoluluk || e.RowIndex < 0 || e.ColumnIndex < 0 ||
+            e.CellStyle is null || e.Value is null)
+        {
+            return;
+        }
+
+        string columnName = dgvRapor.Columns[e.ColumnIndex].Name;
+        switch (columnName)
+        {
+            case "bos_yer_sayisi":
+                e.CellStyle.Font = BoldStatusFont;
+                e.CellStyle.ForeColor = ColorSuccess;
+                break;
+            case "rezerve_yer_sayisi":
+                e.CellStyle.Font = BoldStatusFont;
+                e.CellStyle.ForeColor = ColorWarning;
+                break;
+            case "dolu_yer_sayisi":
+                e.CellStyle.Font = BoldStatusFont;
+                e.CellStyle.ForeColor = ColorError;
+                break;
+            case "doluluk_orani":
+                if (decimal.TryParse(e.Value.ToString(), out decimal oran))
+                {
+                    e.CellStyle.Font = BoldStatusFont;
+                    e.CellStyle.ForeColor = oran >= 85M
+                        ? ColorError
+                        : oran >= 60M
+                            ? ColorWarning
+                            : ColorSuccess;
+                }
+                break;
+        }
+    }
+
     // =========================================================================
     // CANLI SALT OKUNUR SQL GÜNLÜĞÜ PANELİ
     // =========================================================================
@@ -1656,7 +1999,7 @@ public partial class YoneticiForm : Form
 
         AppendColoredSqlText(
             $"[{entry.Zaman:HH:mm:ss.fff}]  Süre: {entry.SureMs} ms  |  {satirBilgi}{Environment.NewLine}",
-            hatali ? Color.FromArgb(220, 38, 38) : Color.FromArgb(37, 99, 235));
+            hatali ? ColorError : ColorTextSecondary);
 
         string temizSql = string.Join(
             Environment.NewLine,
@@ -1665,18 +2008,18 @@ public partial class YoneticiForm : Form
 
         AppendColoredSqlText(
             $"{temizSql}{Environment.NewLine}",
-            Color.FromArgb(30, 41, 59));
+            ColorTextPrimary);
 
         if (!string.IsNullOrWhiteSpace(entry.Parametreler))
         {
             AppendColoredSqlText(
                 $"  Parametreler: {entry.Parametreler}{Environment.NewLine}",
-                Color.FromArgb(15, 118, 110));
+                ColorSuccess);
         }
 
         AppendColoredSqlText(
             "--------------------------------------------------------------------------------" + Environment.NewLine,
-            Color.FromArgb(203, 213, 225));
+            ColorBorder);
     }
 
     private void AppendColoredSqlText(string text, Color color)
@@ -1707,8 +2050,9 @@ public partial class YoneticiForm : Form
             splSqlPanel.Visible = acilacak;
 
             // Z-order hiyerarşisini her açılış/kapanışta garanti altında tut:
-            // En altta toggle çubuğu -> üstünde SQL paneli -> hemen üstünde Splitter -> kalan üst alanda TabControl (Fill)
-            pnlHeader.SendToBack();
+            // Sol Sidebar -> Üst Header -> En altta toggle çubuğu -> üstünde SQL paneli -> Splitter -> kalan alanda TabControl (Fill)
+            pnlSidebar.SendToBack();
+            pnlHeader.BringToFront();
             pnlSqlToggleBar.BringToFront();
             pnlSqlContainer.BringToFront();
             splSqlPanel.BringToFront();
@@ -1798,6 +2142,17 @@ public partial class YoneticiForm : Form
         }
     }
 
+    /// <summary>
+    /// Sütun başlığının kesilmeden sığması için gereken genişlik (iç boşluk ve sıralama oku payı dahil).
+    /// </summary>
+    private static int BaslikGenisligi(DataGridView grid, string baslik)
+    {
+        DataGridViewCellStyle stil = grid.ColumnHeadersDefaultCellStyle;
+        return TextRenderer.MeasureText(baslik, stil.Font ?? grid.Font).Width
+            + stil.Padding.Horizontal
+            + grid.LogicalToDeviceUnits(24);
+    }
+
     private static void SetColumnHeader(DataGridView grid, string columnName, string headerText, int? fixedWidth = null)
     {
         if (grid.Columns[columnName] is not DataGridViewColumn col)
@@ -1809,7 +2164,7 @@ public partial class YoneticiForm : Form
         if (fixedWidth.HasValue)
         {
             col.AutoSizeMode = DataGridViewAutoSizeColumnMode.None;
-            col.Width = fixedWidth.Value;
+            col.Width = Math.Max(grid.LogicalToDeviceUnits(fixedWidth.Value), BaslikGenisligi(grid, headerText));
         }
     }
 
