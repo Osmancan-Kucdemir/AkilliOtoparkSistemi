@@ -1,0 +1,3 @@
+{
+  "ConnectionString": "Host=localhost;Port=5432;Username=postgres;Password=SIFRENIZ;Database=otopark_db"
+}

@@ -712,15 +712,15 @@ INSERT INTO public.giriscikiskaydi VALUES (10, NULL, 11, 2, 2, '27 TT 003', '202
 -- Data for Name: musteri; Type: TABLE DATA; Schema: public; Owner: postgres
 --
 
-INSERT INTO public.musteri VALUES (1, 'Mehmet', 'Demir', 'mehmet@gmail.com', '05321112233', '1234', '2026-12-11 11:35:04.097769');
-INSERT INTO public.musteri VALUES (2, 'Ayşe', 'Kaya', 'ayse@gmail.com', '05334445566', '1234', '2026-12-11 11:35:04.097769');
+INSERT INTO public.musteri VALUES (1, 'Mehmet', 'Demir', 'mehmet@gmail.com', '05321112233', 'pbkdf2-sha256$210000$UEZsrdtSfDTsZpn0uV2bsw==$ZNi9Pl77HGn2s/0JVu1HK0t/jqazYf2YIvrvEWyHp7c=', '2026-12-11 11:35:04.097769');
+INSERT INTO public.musteri VALUES (2, 'Ayşe', 'Kaya', 'ayse@gmail.com', '05334445566', 'pbkdf2-sha256$210000$pdDEJY1FwJ6iqoAOtbDcGQ==$96AHzXEThdh614ys7H1DM56hFffwpVzwDZcz6XU3Tz4=', '2026-12-11 11:35:04.097769');
 
 --
 -- Data for Name: otoparkyoneticisi; Type: TABLE DATA; Schema: public; Owner: postgres
 --
 
-INSERT INTO public.otoparkyoneticisi VALUES (1, 'Osmancan', 'Küçdemir', 'admin@otopark.com', '05551112233', '1234');
-INSERT INTO public.otoparkyoneticisi VALUES (2, 'Ahmet', 'Yılmaz', 'ahmet@otopark.com', '05554445566', '1234');
+INSERT INTO public.otoparkyoneticisi VALUES (1, 'Osmancan', 'Küçdemir', 'admin@otopark.com', '05551112233', 'pbkdf2-sha256$210000$AykxJEJxftHjxVxmU9FWHQ==$8Z+wLQlt1dssS4A3GMACF7MXLobbyI56YVcO8QC08rA=');
+INSERT INTO public.otoparkyoneticisi VALUES (2, 'Ahmet', 'Yılmaz', 'ahmet@otopark.com', '05554445566', 'pbkdf2-sha256$210000$/ru5sYKsnYM+O90hkruHKg==$lAxYzn2egV8btunym0oVXcVqaQ1b4I8DGnYuQjU/VqU=');
 
 --
 -- Data for Name: parkyeri; Type: TABLE DATA; Schema: public; Owner: postgres

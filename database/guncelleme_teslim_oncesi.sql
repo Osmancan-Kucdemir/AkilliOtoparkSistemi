@@ -196,4 +196,17 @@ BEGIN
 END;
 $$;
 
+-- ---------------------------------------------------------------------
+-- 3. DÜZ METİN ŞİFRELER
+-- Düz metin kayıtlar SHA-256'ya çevrilir. Uygulama, ilk başarılı girişte
+-- kaydı otomatik olarak tuzlu PBKDF2 biçimine yükseltir.
+-- ---------------------------------------------------------------------
+UPDATE Musteri
+SET sifre_hash = encode(sha256(convert_to(sifre_hash, 'UTF8')), 'hex')
+WHERE sifre_hash !~* '^[0-9a-f]{64}$' AND sifre_hash NOT LIKE 'pbkdf2-sha256$%';
+
+UPDATE OtoparkYoneticisi
+SET sifre_hash = encode(sha256(convert_to(sifre_hash, 'UTF8')), 'hex')
+WHERE sifre_hash !~* '^[0-9a-f]{64}$' AND sifre_hash NOT LIKE 'pbkdf2-sha256$%';
+
 COMMIT;

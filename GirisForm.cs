@@ -250,9 +250,15 @@ public partial class GirisForm : Form
             return null;
         }
 
+        int kullaniciId = Convert.ToInt32(row["musteri_id"]);
+        if (DbHelper.SifreYenilenmeliMi(storedHash))
+        {
+            SifreKarmasiniYenile("UPDATE Musteri SET sifre_hash = @sifre_hash WHERE musteri_id = @id;", kullaniciId, sifre);
+        }
+
         return new OturumKullanici
         {
-            KullaniciId = Convert.ToInt32(row["musteri_id"]),
+            KullaniciId = kullaniciId,
             Ad = Convert.ToString(row["ad"]) ?? string.Empty,
             Soyad = Convert.ToString(row["soyad"]) ?? string.Empty,
             Eposta = Convert.ToString(row["eposta"]) ?? string.Empty,
@@ -285,9 +291,15 @@ public partial class GirisForm : Form
             return null;
         }
 
+        int kullaniciId = Convert.ToInt32(row["yonetici_id"]);
+        if (DbHelper.SifreYenilenmeliMi(storedHash))
+        {
+            SifreKarmasiniYenile("UPDATE OtoparkYoneticisi SET sifre_hash = @sifre_hash WHERE yonetici_id = @id;", kullaniciId, sifre);
+        }
+
         return new OturumKullanici
         {
-            KullaniciId = Convert.ToInt32(row["yonetici_id"]),
+            KullaniciId = kullaniciId,
             Ad = Convert.ToString(row["ad"]) ?? string.Empty,
             Soyad = Convert.ToString(row["soyad"]) ?? string.Empty,
             Eposta = Convert.ToString(row["eposta"]) ?? string.Empty,
@@ -295,6 +307,23 @@ public partial class GirisForm : Form
             KayitTarihi = null,
             Rol = KullaniciRol.OtoparkYoneticisi
         };
+    }
+
+    /// <summary>
+    /// Eski biçimdeki şifre karmasını yenisiyle değiştirir. Başarısız olursa giriş engellenmez, sonraki girişte denenir.
+    /// </summary>
+    private static void SifreKarmasiniYenile(string sql, int kullaniciId, string sifre)
+    {
+        try
+        {
+            DbHelper.ExecuteNonQuery(
+                sql,
+                DbHelper.Param("@sifre_hash", DbHelper.HashPassword(sifre)),
+                DbHelper.Param("@id", kullaniciId));
+        }
+        catch (NpgsqlException)
+        {
+        }
     }
 
     private void BtnKayitOl_Click(object? sender, EventArgs e)
