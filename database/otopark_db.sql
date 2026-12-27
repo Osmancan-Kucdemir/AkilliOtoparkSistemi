@@ -304,7 +304,6 @@ ALTER SEQUENCE public.abonelik_abonelik_id_seq OWNED BY public.abonelik.abonelik
 
 CREATE TABLE public.abonelikbasvurusu (
     basvuru_id integer NOT NULL,
-    musteri_id integer NOT NULL,
     arac_id integer NOT NULL,
     paket_id integer NOT NULL,
     tercih_blok_id integer,
@@ -662,11 +661,11 @@ INSERT INTO public.abonelik VALUES (3, 4, 6, '2026-12-26', '2027-12-26', 14000.0
 -- Data for Name: abonelikbasvurusu; Type: TABLE DATA; Schema: public; Owner: postgres
 --
 
-INSERT INTO public.abonelikbasvurusu VALUES (1, 1, 1, 1, 1, 1, '2026-12-11 11:35:04.097769', 'Onaylandi', '2026-12-11 11:35:04.097769', NULL);
-INSERT INTO public.abonelikbasvurusu VALUES (2, 2, 2, 2, 2, 1, '2026-12-11 11:35:04.097769', 'Onaylandi', '2026-12-11 14:43:50.771396', NULL);
-INSERT INTO public.abonelikbasvurusu VALUES (3, 1, 4, 2, NULL, 1, '2026-12-11 14:58:34.991832', 'Reddedildi', '2026-12-11 14:59:46.140435', 'Araç uygun değil DENEME');
-INSERT INTO public.abonelikbasvurusu VALUES (5, 1, 7, 1, 2, NULL, '2026-12-26 11:33:37.512911', 'Beklemede', NULL, NULL);
-INSERT INTO public.abonelikbasvurusu VALUES (4, 2, 6, 2, NULL, 2, '2026-12-26 11:30:10.754917', 'Onaylandi', '2026-12-26 11:36:01.847783', NULL);
+INSERT INTO public.abonelikbasvurusu VALUES (1, 1, 1, 1, 1, '2026-12-11 11:35:04.097769', 'Onaylandi', '2026-12-11 11:35:04.097769', NULL);
+INSERT INTO public.abonelikbasvurusu VALUES (2, 2, 2, 2, 1, '2026-12-11 11:35:04.097769', 'Onaylandi', '2026-12-11 14:43:50.771396', NULL);
+INSERT INTO public.abonelikbasvurusu VALUES (3, 4, 2, NULL, 1, '2026-12-11 14:58:34.991832', 'Reddedildi', '2026-12-11 14:59:46.140435', 'Araç uygun değil DENEME');
+INSERT INTO public.abonelikbasvurusu VALUES (5, 7, 1, 2, NULL, '2026-12-26 11:33:37.512911', 'Beklemede', NULL, NULL);
+INSERT INTO public.abonelikbasvurusu VALUES (4, 6, 2, NULL, 2, '2026-12-26 11:30:10.754917', 'Onaylandi', '2026-12-26 11:36:01.847783', NULL);
 
 --
 -- Data for Name: abonelikpaketi; Type: TABLE DATA; Schema: public; Owner: postgres
@@ -942,13 +941,6 @@ ALTER TABLE ONLY public.abonelik
 
 ALTER TABLE ONLY public.abonelikbasvurusu
     ADD CONSTRAINT abonelikbasvurusu_arac_id_fkey FOREIGN KEY (arac_id) REFERENCES public.arac(arac_id) ON DELETE CASCADE;
-
---
--- Name: abonelikbasvurusu abonelikbasvurusu_musteri_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
---
-
-ALTER TABLE ONLY public.abonelikbasvurusu
-    ADD CONSTRAINT abonelikbasvurusu_musteri_id_fkey FOREIGN KEY (musteri_id) REFERENCES public.musteri(musteri_id) ON DELETE CASCADE;
 
 --
 -- Name: abonelikbasvurusu abonelikbasvurusu_paket_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres

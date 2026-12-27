@@ -168,4 +168,32 @@ CREATE TRIGGER trg_blok_kapasite
     BEFORE UPDATE OF kapasite ON public.blok
     FOR EACH ROW EXECUTE FUNCTION public.fn_blok_kapasite_kontrol();
 
+-- ---------------------------------------------------------------------
+-- 2. NORMALİZASYON (3NF)
+-- basvuru_id -> arac_id -> musteri_id geçişli bağımlılığı kaldırılır.
+-- Müşteri bilgisi artık yalnızca Arac tablosundan bulunur.
+-- ---------------------------------------------------------------------
+DO $$
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM information_schema.columns
+        WHERE table_schema = 'public'
+          AND table_name = 'abonelikbasvurusu'
+          AND column_name = 'musteri_id'
+    ) THEN
+        -- Veri kaybını önle: araç sahibiyle uyuşmayan başvuru varsa dur.
+        IF EXISTS (
+            SELECT 1
+            FROM AbonelikBasvurusu ab
+            JOIN Arac a ON a.arac_id = ab.arac_id
+            WHERE a.musteri_id <> ab.musteri_id
+        ) THEN
+            RAISE EXCEPTION 'Araç sahibi ile başvuru sahibi farklı olan kayıtlar var; önce bunları düzeltin.';
+        END IF;
+
+        ALTER TABLE AbonelikBasvurusu DROP COLUMN musteri_id;
+    END IF;
+END;
+$$;
+
 COMMIT;

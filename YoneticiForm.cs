@@ -906,8 +906,8 @@ public partial class YoneticiForm : Form
                     ab.basvuru_tarihi,
                     ab.durum
                 FROM AbonelikBasvurusu ab
-                INNER JOIN Musteri m ON m.musteri_id = ab.musteri_id
                 INNER JOIN Arac a ON a.arac_id = ab.arac_id
+                INNER JOIN Musteri m ON m.musteri_id = a.musteri_id
                 INNER JOIN AbonelikPaketi p ON p.paket_id = ab.paket_id
                 LEFT JOIN Blok b ON b.blok_id = ab.tercih_blok_id
                 WHERE ab.durum = 'Beklemede'
